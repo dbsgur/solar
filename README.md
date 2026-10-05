@@ -48,7 +48,8 @@ yarn solar --help
 
 - 이미 있는 폴더나 예약된 이름(`solar` 등)이면 덮어쓰지 않고 에러로 종료한다.
 - 생성 중 실패하면 만들다 만 폴더를 지운다.
-- `.env` 도 같이 만든다. `PORT` 는 다른 앱과 겹치지 않게 자동 할당 (CSR 3000, 3001… / SERVER 4000, 4001…) 해서 `yarn dev` 로 여러 앱을 동시에 띄워도 충돌하지 않는다.
+- `.env` 도 같이 만든다. `PORT` 는 `apps/*` 의 다른 앱(`.env` → `.env.example` → 코드 기본값 순으로 확인)과 겹치지 않게 자동 할당한다 (CSR 3000, 3001… / SERVER 4000, 4001…). `apps` 밖의 프로세스는 확인하지 않는다.
+- 프론트와 서버를 잇는 값(CSR `API_HOST`, SERVER `CORS_ORIGIN`)은 자동으로 맞추지 않으니 생성 후 `.env` 에서 직접 맞춘다.
 - 템플릿 안의 `1name1` / `1version1` placeholder 가 모든 텍스트 파일에서 치환된다.
 
 ## 🖼 Screenshots

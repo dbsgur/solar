@@ -101,6 +101,49 @@ describe('PackageBuilder', () => {
       assert.match(await fs.readFile(path.join(second.path, '.env'), 'utf-8'), /^PORT=4003$/m);
     });
 
+    it('reads PORT the same way dotenv does', async () => {
+      const cases = [
+        'PORT = 4000',
+        'export PORT=4001',
+        'PORT=4002 # dev',
+        'PORT="4003"',
+        'PORT=9999\nPORT=4004', // dotenv 는 마지막 값을 쓴다
+      ];
+      await Promise.all(
+        cases.map((content, i) => write(path.join(appsRoot, `app-${i}/.env`), content)),
+      );
+      const created = await builder().create('server', { name: 'api', version: '1.0.0' });
+      assert.equal(created.port, 4005);
+    });
+
+    it('falls back to .env.example, then to the code default, when .env has no PORT', async () => {
+      // .env 는 있지만 PORT 가 없음 -> .env.example 의 4001
+      await write(path.join(appsRoot, 'a/.env'), 'NODE_ENV=development\n');
+      await write(path.join(appsRoot, 'a/.env.example'), 'PORT=4001\n');
+      // PORT 를 어디에도 안 적은 서버 -> Koa 템플릿 기본값 4000, CSR -> 3000
+      await write(path.join(appsRoot, 'b/package.json'), '{"dependencies":{"koa":"^2"}}');
+      await write(path.join(appsRoot, 'c/.env'), 'API_HOST=x\n');
+      await write(
+        path.join(appsRoot, 'c/package.json'),
+        '{"devDependencies":{"webpack-dev-server":"^5"}}',
+      );
+      // 포트를 알 수 없는 폴더 / 깨진 package.json 은 무시
+      await write(path.join(appsRoot, 'd/package.json'), '{oops');
+      await write(path.join(appsRoot, 'not-a-dir'), 'PORT=4002');
+
+      const api = await builder().create('server', { name: 'api', version: '1.0.0' });
+      const web = await builder().create('csr', { name: 'web', version: '1.0.0' });
+      assert.equal(api.port, 4002);
+      assert.equal(web.port, 3001);
+    });
+
+    it('includes symlinked apps', async () => {
+      await write(path.join(root, 'outside/.env'), 'PORT=4000\n');
+      await fs.symlink(path.join(root, 'outside'), path.join(appsRoot, 'linked'), 'dir');
+      const created = await builder().create('server', { name: 'api', version: '1.0.0' });
+      assert.equal(created.port, 4001);
+    });
+
     it('appends PORT when .env.example has none', async () => {
       const created = await builder().create('csr', { name: 'web', version: '1.0.0' });
       assert.equal(created.port, 3000);

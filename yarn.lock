@@ -7481,6 +7481,7 @@ __metadata:
     "@types/fs-extra": "npm:^11.0.4"
     "@types/node": "npm:^20.11.19"
     colors: "npm:^1.4.0"
+    dotenv: "npm:^16.4.5"
     fs-extra: "npm:^11.2.0"
     ts-node: "npm:^10.9.2"
     typescript: "npm:^5.3.3"

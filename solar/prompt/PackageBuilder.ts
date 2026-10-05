@@ -1,6 +1,7 @@
 import fs from 'fs/promises';
 import path from 'path';
 import colors from 'colors/safe';
+import dotenv from 'dotenv';
 import fsExtra from 'fs-extra';
 import { Answers } from '../types/Prompt';
 import { ProgressBar } from './ProgressBar';
@@ -65,6 +66,33 @@ const TEXT_EXTENSIONS = new Set([
   '.txt',
 ]);
 
+const readText = (file: string) => fs.readFile(file, 'utf-8').catch(() => undefined);
+
+/** 이미 있는 앱이 dev 에서 뜨는 포트. 알 수 없으면 undefined */
+async function appPort(dir: string): Promise<number | undefined> {
+  for (const file of ['.env', '.env.example']) {
+    const content = await readText(path.join(dir, file));
+    // NOTE: dotenv 와 같은 규칙으로 읽는다. (`export PORT=`, `PORT = 1`, 따옴표, 주석, 마지막 값 우선)
+    const value = content === undefined ? undefined : dotenv.parse(content).PORT?.trim();
+    if (value && /^\d+$/.test(value)) return Number(value);
+  }
+  // PORT 를 안 적은 앱은 코드 기본값(webpack-dev-server 3000 / Koa 템플릿 4000)으로 뜬다.
+  const pkg = await readText(path.join(dir, 'package.json'));
+  if (pkg === undefined) return undefined;
+  try {
+    const { dependencies = {}, devDependencies = {} } = JSON.parse(pkg) as Record<
+      string,
+      Record<string, string> | undefined
+    >;
+    const deps = { ...dependencies, ...devDependencies };
+    if (deps['webpack-dev-server']) return DEFAULT_PORTS.csr;
+    if (deps.koa) return DEFAULT_PORTS.server;
+  } catch {
+    // package.json 이 깨져 있으면 포트를 알 수 없다.
+  }
+  return undefined;
+}
+
 async function listFiles(dir: string): Promise<string[]> {
   const entries = await fs.readdir(dir, { withFileTypes: true });
   const nested = await Promise.all(
@@ -115,7 +143,7 @@ export class PackageBuilder {
       default:
         throw new Error(`알 수 없는 renderType: ${renderType}`);
     }
-    if (!this.silent) this.logOutro(name, created.port);
+    if (!this.silent) this.logOutro(name, renderType, created.port);
   }
 
   /**
@@ -165,27 +193,26 @@ export class PackageBuilder {
     }
   }
 
-  /** 다른 앱들의 .env (없으면 .env.example) 에 적힌 PORT 목록 */
+  /**
+   * 다른 앱들이 dev 에서 쓰는 PORT 목록.
+   * `.env` -> `.env.example` -> (둘 다 PORT 가 없으면) 템플릿 코드 기본값 순으로 본다.
+   */
   private async usedPorts(exceptName: string): Promise<Set<number>> {
-    const used = new Set<number>();
     const entries = await fs.readdir(this.appsRoot, { withFileTypes: true }).catch(() => []);
-    await Promise.all(
+    const ports = await Promise.all(
       entries
-        .filter((entry) => entry.isDirectory() && entry.name !== exceptName)
+        .filter((entry) => entry.name !== exceptName)
         .map(async (entry) => {
-          for (const file of ['.env', '.env.example']) {
-            const content = await fs
-              .readFile(path.join(this.appsRoot, entry.name, file), 'utf-8')
-              .catch(() => undefined);
-            if (content === undefined) continue;
-            const match = PORT_LINE.exec(content);
-            if (match) used.add(Number(match[1]));
-            // NOTE: .env 가 있으면 그게 실제 값이므로 .env.example 은 보지 않는다.
-            return;
-          }
+          const dir = path.join(this.appsRoot, entry.name);
+          // NOTE: 심볼릭 링크로 연결한 앱도 포함한다.
+          const isDir = await fs.stat(dir).then(
+            (stat) => stat.isDirectory(),
+            () => false,
+          );
+          return isDir ? appPort(dir) : undefined;
         }),
     );
-    return used;
+    return new Set(ports.filter((port): port is number => port !== undefined));
   }
 
   /** .env.example -> .env 복사 + 빈 PORT 할당. 할당한 포트를 반환한다. */
@@ -215,12 +242,15 @@ export class PackageBuilder {
   }
 
   // prettier-ignore
-  private logOutro(name: string, port?: number): void {
+  private logOutro(name: string, renderType: Answers['renderType'], port?: number): void {
     console.log(colors.cyan('\n/********************************************/'));
     console.log(colors.cyan('   Project setup is done. 🌞'));
     console.log(colors.cyan(`   apps/${name} 가 생성되었습니다.`));
     if (port) console.log(colors.cyan(`   apps/${name}/.env 를 만들고 PORT=${port} 를 할당했습니다.`));
     console.log(colors.cyan('/********************************************/\n'));
+    // NOTE: PORT 만 자동으로 정하므로, 프론트/서버를 서로 연결하는 값은 직접 맞춰야 한다.
+    if (renderType === 'CSR') console.log(colors.yellow(`  ※ 호출할 API 서버 주소는 apps/${name}/.env 의 API_HOST 에서 바꾸세요.\n`));
+    if (renderType === 'SERVER') console.log(colors.yellow(`  ※ 프론트 주소는 apps/${name}/.env 의 CORS_ORIGIN 에 넣으세요. (비우면 개발 환경에서는 모두 허용)\n`));
     console.log('  다음 단계:');
     console.log(colors.gray('    yarn install'));
     console.log(colors.gray(`    yarn workspace ${name} start:dev\n`));
