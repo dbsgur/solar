@@ -7,6 +7,17 @@ import { ProgressBar } from './ProgressBar';
 
 type TemplateName = 'csr' | 'server';
 
+export interface CreatedApp {
+  /** 생성된 앱 폴더 */
+  path: string;
+  /** .env 에 할당한 PORT (템플릿에 .env.example 이 없으면 undefined) */
+  port?: number;
+}
+
+// NOTE: 템플릿별 기본 포트. 이미 다른 앱이 쓰고 있으면 1씩 올린다.
+const DEFAULT_PORTS: Record<TemplateName, number> = { csr: 3000, server: 4000 };
+const PORT_LINE = /^PORT=(\d+)[ \t]*$/m;
+
 const DEFAULT_ROOTS = {
   templateRoot: path.resolve(__dirname, '../template'),
   appsRoot: path.resolve(__dirname, '../../apps'),
@@ -86,12 +97,13 @@ export class PackageBuilder {
 
   async build(answers: Answers): Promise<void> {
     const { renderType, name } = answers;
+    let created: CreatedApp;
     switch (renderType) {
       case 'CSR':
-        await this.create('csr', answers);
+        created = await this.create('csr', answers);
         break;
       case 'SERVER':
-        await this.create('server', answers);
+        created = await this.create('server', answers);
         break;
       case 'SSR':
         if (this.silent) return;
@@ -103,11 +115,14 @@ export class PackageBuilder {
       default:
         throw new Error(`알 수 없는 renderType: ${renderType}`);
     }
-    if (!this.silent) this.logOutro(name);
+    if (!this.silent) this.logOutro(name, created.port);
   }
 
-  /** 템플릿을 appsRoot/<name> 으로 복사하고 placeholder 를 치환한다. 생성된 경로를 반환한다. */
-  async create(template: TemplateName, { name, version }: Answers): Promise<string> {
+  /**
+   * 템플릿을 appsRoot/<name> 으로 복사하고 placeholder 를 치환한다.
+   * .env.example 이 있으면 다른 앱과 겹치지 않는 PORT 로 .env 도 만든다.
+   */
+  async create(template: TemplateName, { name, version }: Answers): Promise<CreatedApp> {
     const src = path.join(this.templateRoot, template);
     const dest = path.join(this.appsRoot, name);
 
@@ -140,13 +155,57 @@ export class PackageBuilder {
           ),
         ),
       );
+      const port = await this.writeEnv(dest, DEFAULT_PORTS[template], name);
       if (!this.silent) this.progressBar.done();
-      return dest;
+      return { path: dest, port };
     } catch (error) {
       // NOTE: 중간에 실패하면 반쯤 만들어진 폴더를 남기지 않는다.
       await fsExtra.remove(dest);
       throw error;
     }
+  }
+
+  /** 다른 앱들의 .env (없으면 .env.example) 에 적힌 PORT 목록 */
+  private async usedPorts(exceptName: string): Promise<Set<number>> {
+    const used = new Set<number>();
+    const entries = await fs.readdir(this.appsRoot, { withFileTypes: true }).catch(() => []);
+    await Promise.all(
+      entries
+        .filter((entry) => entry.isDirectory() && entry.name !== exceptName)
+        .map(async (entry) => {
+          for (const file of ['.env', '.env.example']) {
+            const content = await fs
+              .readFile(path.join(this.appsRoot, entry.name, file), 'utf-8')
+              .catch(() => undefined);
+            if (content === undefined) continue;
+            const match = PORT_LINE.exec(content);
+            if (match) used.add(Number(match[1]));
+            // NOTE: .env 가 있으면 그게 실제 값이므로 .env.example 은 보지 않는다.
+            return;
+          }
+        }),
+    );
+    return used;
+  }
+
+  /** .env.example -> .env 복사 + 빈 PORT 할당. 할당한 포트를 반환한다. */
+  private async writeEnv(
+    dest: string,
+    basePort: number,
+    name: string,
+  ): Promise<number | undefined> {
+    const example = await fs
+      .readFile(path.join(dest, '.env.example'), 'utf-8')
+      .catch(() => undefined);
+    if (example === undefined) return undefined;
+    const used = await this.usedPorts(name);
+    let port = basePort;
+    while (used.has(port)) port += 1;
+    const env = PORT_LINE.test(example)
+      ? example.replace(PORT_LINE, `PORT=${port}`)
+      : `${example.replace(/\n?$/, '\n')}PORT=${port}\n`;
+    await fs.writeFile(path.join(dest, '.env'), env, { encoding: 'utf-8', flag: 'wx' });
+    return port;
   }
 
   private async replaceInFile(filePath: string, replacer: (data: string) => string): Promise<void> {
@@ -156,10 +215,11 @@ export class PackageBuilder {
   }
 
   // prettier-ignore
-  private logOutro(name: string): void {
+  private logOutro(name: string, port?: number): void {
     console.log(colors.cyan('\n/********************************************/'));
     console.log(colors.cyan('   Project setup is done. 🌞'));
     console.log(colors.cyan(`   apps/${name} 가 생성되었습니다.`));
+    if (port) console.log(colors.cyan(`   apps/${name}/.env 를 만들고 PORT=${port} 를 할당했습니다.`));
     console.log(colors.cyan('/********************************************/\n'));
     console.log('  다음 단계:');
     console.log(colors.gray('    yarn install'));

@@ -7,7 +7,7 @@ React 18 + TypeScript + Webpack 5 CSR 앱 (solar CSR 템플릿)
 ```shell
 # 레포 루트에서
 yarn install
-cp apps/1name1/.env.example apps/1name1/.env   # API_HOST 설정 (선택)
+# .env 는 yarn solar 가 만들어 둡니다. (PORT 자동 할당, API_HOST 는 필요하면 수정)
 ```
 
 ## 🚀 Scripts

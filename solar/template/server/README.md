@@ -7,7 +7,7 @@ Koa + TypeScript + typedi 기반 API 서버 (solar SERVER 템플릿)
 ```shell
 # 레포 루트에서
 yarn install
-cp apps/1name1/.env.example apps/1name1/.env
+# .env 는 yarn solar 가 만들어 둡니다. (다른 앱과 겹치지 않는 PORT 자동 할당)
 ```
 
 ## 🚀 Scripts

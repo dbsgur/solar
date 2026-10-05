@@ -45,7 +45,7 @@ const builder = () => new PackageBuilder({ templateRoot, appsRoot, silent: true 
 
 describe('PackageBuilder', () => {
   it('copies the template and replaces placeholders in text files', async () => {
-    const dest = await builder().create('csr', { name: 'my-app', version: '2.0.0' });
+    const { path: dest } = await builder().create('csr', { name: 'my-app', version: '2.0.0' });
     assert.equal(dest, path.join(appsRoot, 'my-app'));
     const pkg = JSON.parse(await fs.readFile(path.join(dest, 'package.json'), 'utf-8'));
     assert.deepEqual(pkg, { name: 'my-app', version: '2.0.0' });
@@ -60,10 +60,62 @@ describe('PackageBuilder', () => {
   });
 
   it('skips local artifacts and secrets', async () => {
-    const dest = await builder().create('csr', { name: 'my-app', version: '1.0.0' });
-    for (const ignored of ['node_modules', 'dist', '.env', 'yarn.lock']) {
+    const { path: dest } = await builder().create('csr', { name: 'my-app', version: '1.0.0' });
+    for (const ignored of ['node_modules', 'dist', 'yarn.lock']) {
       assert.equal(await exists(path.join(dest, ignored)), false, ignored);
     }
+    // 템플릿의 .env 가 아니라 .env.example 로부터 새로 만든 .env 여야 한다.
+    const env = await fs.readFile(path.join(dest, '.env'), 'utf-8');
+    assert.doesNotMatch(env, /SECRET/);
+    assert.match(env, /^APP=my-app$/m);
+  });
+
+  describe('.env / PORT', () => {
+    beforeEach(async () => {
+      await write(
+        path.join(templateRoot, 'server/.env.example'),
+        '# comment PORT=1\nNODE_ENV=development\nPORT=4000\nCORS_ORIGIN=x\n',
+      );
+      await write(path.join(templateRoot, 'server/package.json'), '{"name":"1name1"}');
+    });
+
+    it('uses the template default port when it is free', async () => {
+      const created = await builder().create('server', { name: 'api', version: '1.0.0' });
+      assert.equal(created.port, 4000);
+      assert.equal(
+        await fs.readFile(path.join(created.path, '.env'), 'utf-8'),
+        '# comment PORT=1\nNODE_ENV=development\nPORT=4000\nCORS_ORIGIN=x\n',
+      );
+    });
+
+    it('picks the next free port when other apps already use it', async () => {
+      const first = await builder().create('server', { name: 'api-1', version: '1.0.0' });
+      // .env 가 있으면 .env 의 값이 실제 포트다. (.env.example 은 무시)
+      await write(path.join(appsRoot, 'other/.env'), 'PORT=4001\n');
+      await write(path.join(appsRoot, 'other/.env.example'), 'PORT=4100\n');
+      // .env 가 없으면 .env.example 을 본다.
+      await write(path.join(appsRoot, 'legacy/.env.example'), 'PORT=4002\n');
+      const second = await builder().create('server', { name: 'api-2', version: '1.0.0' });
+      assert.equal(first.port, 4000);
+      assert.equal(second.port, 4003);
+      assert.match(await fs.readFile(path.join(second.path, '.env'), 'utf-8'), /^PORT=4003$/m);
+    });
+
+    it('appends PORT when .env.example has none', async () => {
+      const created = await builder().create('csr', { name: 'web', version: '1.0.0' });
+      assert.equal(created.port, 3000);
+      assert.equal(
+        await fs.readFile(path.join(created.path, '.env'), 'utf-8'),
+        'APP=web\nPORT=3000\n',
+      );
+    });
+
+    it('does not create .env when the template has no .env.example', async () => {
+      await fs.rm(path.join(templateRoot, 'server/.env.example'));
+      const created = await builder().create('server', { name: 'api', version: '1.0.0' });
+      assert.equal(created.port, undefined);
+      assert.equal(await exists(path.join(created.path, '.env')), false);
+    });
   });
 
   it('refuses to overwrite an existing app', async () => {

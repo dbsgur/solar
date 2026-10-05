@@ -48,6 +48,7 @@ yarn solar --help
 
 - 이미 있는 폴더나 예약된 이름(`solar` 등)이면 덮어쓰지 않고 에러로 종료한다.
 - 생성 중 실패하면 만들다 만 폴더를 지운다.
+- `.env` 도 같이 만든다. `PORT` 는 다른 앱과 겹치지 않게 자동 할당 (CSR 3000, 3001… / SERVER 4000, 4001…) 해서 `yarn dev` 로 여러 앱을 동시에 띄워도 충돌하지 않는다.
 - 템플릿 안의 `1name1` / `1version1` placeholder 가 모든 텍스트 파일에서 치환된다.
 
 ## 🖼 Screenshots
@@ -180,7 +181,6 @@ src/
   - `Root(공용 패키지, 스크립트) ─┬─ Client monorepo └─ Server monorepo` 형태가 맞지 않나 싶지만, 아직 프로젝트가 많지 않아서 현재 구조를 유지한다.
   - 프로젝트가 많아져 관리가 복잡해지면 그때 나눈다.
 - SSR 템플릿 (지금은 Next.js 안내만 출력)
-- 생성 시 dev server 포트 자동 할당 (지금은 CSR 3000 / SERVER 4000 고정, `PORT` 로 변경 가능)
 - SERVER 템플릿 Dockerfile (`turbo prune <app> --docker` + multi-stage)
 - 실제 인증 (지금 `AuthorizedRoute` / `httpClient` 토큰은 메모리에만 있는 stub)
 - ESLint type-checked 규칙 (`no-floating-promises` 등)
