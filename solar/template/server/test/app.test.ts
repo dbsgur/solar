@@ -48,7 +48,10 @@ describe('health', () => {
     it('GET /health', async () => {
         const res = await request('/health');
         assert.equal(res.status, 200);
-        assert.equal((await json(res)).data.status, 'ok');
+        const { data } = await json(res);
+        assert.equal(data.status, 'ok');
+        assert.equal(typeof data.version, 'string');
+        assert.equal(typeof data.commit, 'string');
     });
 
     it('is not rate limited', async () => {

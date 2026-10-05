@@ -40,6 +40,11 @@ describe('diary-server', () => {
     it('GET /health', async () => {
         const res = await fetch(`${baseUrl}/health`);
         assert.equal(res.status, 200);
+        const { data } = (await res.json()) as {
+            data: { status: string; version: string; commit: string };
+        };
+        assert.equal(data.status, 'ok');
+        assert.equal(data.version, '1.0.0');
     });
 
     it('validates the diary before calling OpenAI', async () => {

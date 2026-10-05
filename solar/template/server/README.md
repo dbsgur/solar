@@ -39,12 +39,12 @@ src/
 
 ## 🔌 Endpoints
 
-| Method | Path            | 설명                 |
-| ------ | --------------- | -------------------- |
-| GET    | `/ping`         | `pong`               |
-| GET    | `/health`       | 상태 / uptime        |
-| GET    | `/examples`     | 목록                 |
-| GET    | `/examples/:id` | 단건 (없으면 404)    |
-| POST   | `/examples`     | `{ "title": "..." }` |
+| Method | Path            | 설명                                             |
+| ------ | --------------- | ------------------------------------------------ |
+| GET    | `/ping`         | `pong`                                           |
+| GET    | `/health`       | 상태 / uptime / version / commit (`COMMIT_HASH`) |
+| GET    | `/examples`     | 목록                                             |
+| GET    | `/examples/:id` | 단건 (없으면 404)                                |
+| POST   | `/examples`     | `{ "title": "..." }`                             |
 
 에러 응답은 (404/405/429 포함) 항상 `{ "error": { "status", "message", "txId" } }` 형태이며, 모든 응답에 `X-Request-Id` 헤더가 붙습니다.

@@ -1,0 +1,64 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
+export type Env = Record<string, string | undefined>;
+
+/** 잘못된 환경 변수. 서버를 띄우지 않고 바로 종료하도록 시작 시점에 던진다. */
+export class EnvError extends Error {
+    constructor(name: string, raw: string, expected: string) {
+        super(`Invalid env ${name}="${raw}": expected ${expected}`);
+        this.name = 'EnvError';
+    }
+}
+
+const raw = (env: Env, name: string) => {
+    const value = env[name]?.trim();
+    return value === undefined || value === '' ? undefined : value;
+};
+
+/**
+ * 정수 환경 변수. 비어 있으면 fallback, 형식이 틀리면 EnvError.
+ * NOTE: 예전처럼 조용히 fallback 으로 바꾸면 `TRUST_PROXY=true` 같은 설정 실수가
+ *       운영에서야 드러난다. (모든 요청이 프록시 IP 하나로 rate limit 등)
+ */
+export function int(
+    env: Env,
+    name: string,
+    fallback: number,
+    { min = 0, max = Number.MAX_SAFE_INTEGER } = {},
+): number {
+    const value = raw(env, name);
+    if (value === undefined) return fallback;
+    const parsed = Number(value);
+    if (!/^-?\d+$/.test(value) || parsed < min || parsed > max) {
+        throw new EnvError(name, value, `an integer between ${min} and ${max}`);
+    }
+    return parsed;
+}
+
+export function str(env: Env, name: string, fallback: string): string {
+    return raw(env, name) ?? fallback;
+}
+
+/** 콤마로 구분된 목록 */
+export function list(env: Env, name: string): string[] {
+    return (raw(env, name) ?? '')
+        .split(',')
+        .map((item) => item.trim())
+        .filter(Boolean);
+}
+
+/** package.json 의 version. src/config, dist/config 어느 쪽에서 실행해도 같은 깊이다. */
+export function packageVersion(): string {
+    try {
+        const pkg = JSON.parse(
+            readFileSync(
+                path.resolve(__dirname, '../../package.json'),
+                'utf-8',
+            ),
+        ) as { version?: string };
+        return pkg.version ?? '0.0.0';
+    } catch {
+        return '0.0.0';
+    }
+}

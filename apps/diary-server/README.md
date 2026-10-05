@@ -18,11 +18,11 @@ yarn workspace diary-server build && yarn workspace diary-server start
 
 ## 🔌 Endpoints
 
-| Method | Path            | Body                                 | Response               |
-| ------ | --------------- | ------------------------------------ | ---------------------- |
-| GET    | `/health`       | -                                    | `{ data: { status } }` |
-| POST   | `/diary/chat`   | `{ diary, style?: "poem" \| "rap" }` | `{ data: string }`     |
-| POST   | `/diary/speech` | `{ diary }`                          | `audio/mpeg`           |
-| POST   | `/diary/images` | `{ diary }`                          | `{ data: string[] }`   |
+| Method | Path            | Body                                 | Response                                        |
+| ------ | --------------- | ------------------------------------ | ----------------------------------------------- |
+| GET    | `/health`       | -                                    | `{ data: { status, uptime, version, commit } }` |
+| POST   | `/diary/chat`   | `{ diary, style?: "poem" \| "rap" }` | `{ data: string }`                              |
+| POST   | `/diary/speech` | `{ diary }`                          | `audio/mpeg`                                    |
+| POST   | `/diary/images` | `{ diary }`                          | `{ data: string[] }`                            |
 
 `OPENAI_API_KEY`가 없으면 OpenAI 엔드포인트는 `503`을 반환합니다. OpenAI 호출은 유료이므로 `RATE_LIMIT_PER_MINUTE`(기본 30)으로 제한됩니다.

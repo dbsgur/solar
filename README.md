@@ -138,6 +138,8 @@ src/
 - `NODE_ENV=production` 에서는 5xx 메시지 숨김, `CORS_ORIGIN` 미설정 시 cross-origin 차단
 - `X-Forwarded-For` 는 `TRUST_PROXY=<프록시 개수>` 를 설정했을 때만 신뢰 (rate limit 우회 방지)
 - `/health`, `/ping` 은 rate limit 제외 (LB / probe 용), 깨진 JSON body 는 `400`
+- `/health` 는 `version`(package.json) / `commit`(`COMMIT_HASH`) 도 내려줘서 배포된 버전을 바로 확인할 수 있다
+- 환경 변수는 시작 시 검증한다. `PORT=abc`, `TRUST_PROXY=true` 처럼 형식이 틀리면 조용히 기본값으로 바꾸지 않고 에러로 종료 (`src/config/env.ts`)
 - multipart(파일 업로드)는 전역으로 꺼져 있고, 필요한 라우트에만 켜도록 되어 있음
 
 ## 🧰 Root scripts
