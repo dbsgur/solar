@@ -40,6 +40,7 @@ describe('config', () => {
     [
         ['TRUST_PROXY', 'true'],
         ['TRUST_PROXY', '-1'],
+        ['TRUST_PROXY', '-0'],
         ['PORT', 'abc'],
         ['PORT', '70000'],
         ['PORT', '0'],

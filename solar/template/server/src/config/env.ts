@@ -30,7 +30,8 @@ export function int(
     const value = raw(env, name);
     if (value === undefined) return fallback;
     const parsed = Number(value);
-    if (!/^-?\d+$/.test(value) || parsed < min || parsed > max) {
+    // NOTE: 음수가 필요한 설정은 없다. ('-0' 같은 값도 막는다)
+    if (!/^\d+$/.test(value) || parsed < min || parsed > max) {
         throw new EnvError(name, value, `an integer between ${min} and ${max}`);
     }
     return parsed;
@@ -48,7 +49,10 @@ export function list(env: Env, name: string): string[] {
         .filter(Boolean);
 }
 
-/** package.json 의 version. src/config, dist/config 어느 쪽에서 실행해도 같은 깊이다. */
+/**
+ * package.json 의 version. src/config, dist/config 어느 쪽에서 실행해도 같은 깊이다.
+ * dist 만 복사한 배포처럼 package.json 이 없으면 npm_package_version (yarn/npm 실행 시) 으로 대신한다.
+ */
 export function packageVersion(): string {
     try {
         const pkg = JSON.parse(
@@ -57,8 +61,15 @@ export function packageVersion(): string {
                 'utf-8',
             ),
         ) as { version?: string };
-        return pkg.version ?? '0.0.0';
+        if (pkg.version) return pkg.version;
     } catch {
-        return '0.0.0';
+        // 아래 fallback
     }
+    const fallback = process.env.npm_package_version;
+    if (!fallback) {
+        console.warn(
+            '⚠️  package.json 을 찾지 못해 /health 의 version 이 0.0.0 으로 표시됩니다.',
+        );
+    }
+    return fallback ?? '0.0.0';
 }
