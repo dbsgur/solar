@@ -13,12 +13,15 @@ yarn install
 ## 🚀 Scripts
 
 ```shell
-yarn workspace 1name1 start       # dev server (http://localhost:3000) + 브라우저 열기
+yarn workspace 1name1 start       # dev server (http://localhost:$PORT) + 브라우저 열기
 yarn workspace 1name1 start:dev   # dev server (0.0.0.0, 브라우저 X)
 yarn workspace 1name1 build       # production build -> dist/
 yarn workspace 1name1 typecheck
 yarn workspace 1name1 lint
+yarn workspace 1name1 test        # node:test (브라우저 없이 http-client / storage)
 ```
+
+테스트는 `test/*.test.ts` 에 둡니다. 브라우저 API 는 `globalThis.window` 를 스텁하고, 네트워크는 axios `adapter` 옵션으로 대신합니다 (`test/http-client.test.ts` 참고). webpack `DefinePlugin` 상수는 `test/globals.ts` 에서 정의합니다.
 
 ## 📁 Structure
 

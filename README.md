@@ -160,13 +160,15 @@ src/
 
 추가 의존성 없이 `node:test` + `ts-node` 로 돌린다.
 
-| 대상           | 내용                                                                                                              |
-| -------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `solar`        | 인자 파싱 / 검증, `PackageBuilder` (temp 폴더에 생성 → placeholder 치환, 무시 파일, 덮어쓰기 방지, 롤백)          |
-| SERVER 템플릿  | `createApp().listen(0)` + `fetch` 통합 테스트 (health, JSON 404/405/429, 깨진 JSON 400, request-id, example CRUD) |
-| `diary-server` | 입력 검증, OpenAI 키 없을 때 503 (실제 OpenAI 호출 없음)                                                          |
-| `@solar/date`  | 호스트 TZ 4종 × 대상 TZ 6종 × 2024년 전체 날짜로 `startOfDay` / `endOfDay` DST 검증 + 달력 연산                   |
-| `@solar/utils` | `stripUndefined`, `conversionRate`, `isEqual`, `strippedUnchanged`                                                |
+| 대상                 | 내용                                                                                                                       |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `solar`              | 인자 파싱 / 검증, `PackageBuilder` (temp 폴더에 생성 → placeholder 치환, 무시 파일, 덮어쓰기 방지, 롤백, `.env` PORT 할당) |
+| SERVER 템플릿        | `createApp().listen(0)` + `fetch` 통합 테스트 (health, JSON 404/405/429, 깨진 JSON 400, request-id, example CRUD)          |
+| SERVER 템플릿 config | 환경 변수 검증 (`TRUST_PROXY=true`, `PORT=abc` 등은 시작 시 에러)                                                          |
+| CSR 템플릿           | `httpClient` (`{ data }` 언랩, 서버 에러 메시지 → `Error.message`, Authorization), `storage` (차단된 환경에서도 안전)      |
+| `diary-server`       | 입력 검증, OpenAI 키 없을 때 503 (실제 OpenAI 호출 없음)                                                                   |
+| `@solar/date`        | 호스트 TZ 4종 × 대상 TZ 6종 × 2024년 전체 날짜로 `startOfDay` / `endOfDay` DST 검증 + 달력 연산                            |
+| `@solar/utils`       | `stripUndefined`, `conversionRate`, `isEqual`, `strippedUnchanged`                                                         |
 
 커밋 시 husky 가 `lint-staged` 를 실행한다 (`apps/**` 는 ESLint `--fix`, 나머지는 Prettier).
 
