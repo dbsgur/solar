@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
-import { storage } from '../src/app/libs/storage';
+import { storage } from '~libs/storage';
 
 /** 브라우저 Storage 의 최소 구현 */
 class MemoryStorage {

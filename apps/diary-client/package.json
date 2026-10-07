@@ -9,7 +9,7 @@
     "build": "webpack --mode production",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src test --ext .ts,.tsx",
-    "test": "TS_NODE_TRANSPILE_ONLY=1 TS_NODE_COMPILER_OPTIONS='{\"module\":\"commonjs\"}' node --require ts-node/register --test test/*.test.ts"
+    "test": "TS_NODE_TRANSPILE_ONLY=1 TS_NODE_COMPILER_OPTIONS='{\"module\":\"commonjs\"}' node --require ts-node/register --require tsconfig-paths/register --require ./test/globals.ts --test test/*.test.ts"
   },
   "dependencies": {
     "@emotion/react": "^11.11.4",
@@ -43,6 +43,7 @@
     "style-loader": "^3.3.4",
     "ts-loader": "^9.5.1",
     "ts-node": "^10.9.2",
+    "tsconfig-paths": "^3.15.0",
     "typescript": "^5.3.3",
     "webpack": "^5.90.3",
     "webpack-cli": "^5.1.4",
