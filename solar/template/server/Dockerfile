@@ -29,14 +29,19 @@ COPY --from=pruner /repo/out/full/ .
 # NOTE: turbo prune 은 workspace 가 아닌 루트 파일을 빼먹는다. tsconfig 의 extends 대상은 직접 복사한다.
 COPY --from=pruner /repo/server-config.json ./
 RUN yarn turbo run build --filter=1name1 \
-    && yarn workspaces focus 1name1 --production
+    && yarn workspaces focus 1name1 --production \
+    # NOTE: 실행에 필요 없는 것(yarn 바이너리/설정, 소스, 테스트, 캐시, source map)은 실행 이미지에 넣지 않는다.
+    #       (.yarnrc.yml / .npmrc 에 레지스트리 토큰을 넣더라도 실행 이미지로 새지 않도록)
+    && rm -rf .yarn .yarnrc.yml .npmrc node_modules/.cache apps/*/src apps/*/test \
+    && find . -name '*.map' -not -path './node_modules/*' -delete
 
 # 3) 실행 이미지
 FROM node:${NODE_VERSION}-alpine AS runner
 WORKDIR /repo
 ENV NODE_ENV=production \
     PORT=4000
-COPY --from=builder --chown=node:node /repo .
+# NOTE: 파일은 root 소유로 둬서 node 유저가 앱 코드를 바꿀 수 없게 한다. (앱은 쓰기가 필요 없음)
+COPY --from=builder /repo .
 USER node
 EXPOSE 4000
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s \

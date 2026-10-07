@@ -31,6 +31,7 @@ beforeEach(async () => {
   await write(path.join(csr, '.env.example'), 'APP=1name1');
   await write(path.join(csr, 'Dockerfile'), 'RUN turbo prune 1name1');
   await write(path.join(csr, 'Dockerfile.dockerignore'), 'apps/1name1/dist');
+  await write(path.join(csr, 'Dockerfile.prod'), 'CMD 1name1');
   // 템플릿에 남아있을 수 있는 로컬 흔적: 복사되면 안 된다.
   await write(path.join(csr, 'node_modules/x/index.js'), '');
   await write(path.join(csr, 'dist/main.js'), '');
@@ -65,6 +66,7 @@ describe('PackageBuilder', () => {
       await fs.readFile(path.join(dest, 'Dockerfile.dockerignore'), 'utf-8'),
       'apps/my-app/dist',
     );
+    assert.equal(await fs.readFile(path.join(dest, 'Dockerfile.prod'), 'utf-8'), 'CMD my-app');
     // 바이너리(확장자 기준)는 건드리지 않는다.
     assert.equal(await fs.readFile(path.join(dest, 'src/logo.png'), 'utf-8'), '1name1-binary');
   });

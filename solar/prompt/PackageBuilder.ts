@@ -66,10 +66,9 @@ const TEXT_EXTENSIONS = new Set([
   '.txt',
   '.dockerignore',
 ]);
-// 확장자가 없는 텍스트 파일
-const TEXT_FILES = new Set(['Dockerfile']);
+// NOTE: Dockerfile, Dockerfile.prod 처럼 확장자로 판단할 수 없는 텍스트 파일
 const isTextFile = (file: string) =>
-  TEXT_EXTENSIONS.has(path.extname(file)) || TEXT_FILES.has(path.basename(file));
+  path.basename(file).startsWith('Dockerfile') || TEXT_EXTENSIONS.has(path.extname(file));
 
 const readText = (file: string) => fs.readFile(file, 'utf-8').catch(() => undefined);
 

@@ -47,7 +47,8 @@ docker run --rm -p 4000:4000 -e CORS_ORIGIN=https://example.com -e COMMIT_HASH=$
 ```
 
 -   실행 이미지는 production 의존성 + `dist` 만 담고 `node` 유저로 실행합니다. `HEALTHCHECK` 는 `/ping`
--   `.env` 는 이미지에 들어가지 않습니다 (`Dockerfile.dockerignore`). 설정은 `-e` / `--env-file` 로 넘기세요.
+-   `.env` 는 이미지에 들어가지 않습니다 (`Dockerfile.dockerignore`, BuildKit 필요 — Docker 23+ 기본). 설정은 `-e` / `--env-file` 로 넘기세요.
+-   graceful shutdown 은 최대 30초를 기다리는데 `docker stop` 기본값은 10초입니다. 긴 요청이 있다면 `docker run --stop-timeout 35` (k8s 는 `terminationGracePeriodSeconds`) 로 맞추세요.
 
 ## 🔌 Endpoints
 
