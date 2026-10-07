@@ -52,4 +52,11 @@ jobs:
       - name: Smoke test (server)
         run: |
           PORT=4000 yarn workspace ci-server start &
-          curl --silent --fail --retry 10 --retry-connrefused --retry-delay 1 http://localhost:4000/health
+          curl --silent --fail --retry 10 --retry-all-errors --retry-delay 1 http://localhost:4000/health
+      - name: Docker image (server)
+        run: |
+          docker build -f apps/ci-server/Dockerfile -t ci-server .
+          docker run -d --name ci-server -p 4100:4000 ci-server
+          # NOTE: 컨테이너 기동 직후엔 포트 프록시가 빈 응답을 주므로 --retry-all-errors 로 재시도한다.
+          curl --silent --fail --retry 15 --retry-all-errors --retry-delay 1 http://localhost:4100/health
+          test "$(docker inspect ci-server --format '{{.Config.User}}')" = node

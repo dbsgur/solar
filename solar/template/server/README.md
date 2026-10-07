@@ -37,6 +37,18 @@ src/
 └── libs/             # 공용 유틸 (password hash 등)
 ```
 
+## 🐳 Docker
+
+레포 루트에서 빌드합니다. (`turbo prune` 으로 이 앱과 의존 workspace 만 추려서 설치)
+
+```shell
+docker build -f apps/1name1/Dockerfile -t 1name1 .
+docker run --rm -p 4000:4000 -e CORS_ORIGIN=https://example.com -e COMMIT_HASH=$(git rev-parse --short HEAD) 1name1
+```
+
+-   실행 이미지는 production 의존성 + `dist` 만 담고 `node` 유저로 실행합니다. `HEALTHCHECK` 는 `/ping`
+-   `.env` 는 이미지에 들어가지 않습니다 (`Dockerfile.dockerignore`). 설정은 `-e` / `--env-file` 로 넘기세요.
+
 ## 🔌 Endpoints
 
 | Method | Path            | 설명                                             |

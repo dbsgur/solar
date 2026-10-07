@@ -64,7 +64,12 @@ const TEXT_EXTENSIONS = new Set([
   '.mjs',
   '.cjs',
   '.txt',
+  '.dockerignore',
 ]);
+// 확장자가 없는 텍스트 파일
+const TEXT_FILES = new Set(['Dockerfile']);
+const isTextFile = (file: string) =>
+  TEXT_EXTENSIONS.has(path.extname(file)) || TEXT_FILES.has(path.basename(file));
 
 const readText = (file: string) => fs.readFile(file, 'utf-8').catch(() => undefined);
 
@@ -173,9 +178,7 @@ export class PackageBuilder {
       });
       progress(50);
 
-      const files = (await listFiles(dest)).filter((file) =>
-        TEXT_EXTENSIONS.has(path.extname(file)),
-      );
+      const files = (await listFiles(dest)).filter(isTextFile);
       await Promise.all(
         files.map((file) =>
           this.replaceInFile(file, (data) =>

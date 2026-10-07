@@ -142,6 +142,7 @@ src/
 - `/health` 는 `version`(package.json) / `commit`(`COMMIT_HASH`) 도 내려줘서 배포된 버전을 바로 확인할 수 있다
 - 환경 변수는 시작 시 검증한다. `PORT=abc`, `TRUST_PROXY=true` 처럼 형식이 틀리면 조용히 기본값으로 바꾸지 않고 에러로 종료 (`src/config/env.ts`)
 - multipart(파일 업로드)는 전역으로 꺼져 있고, 필요한 라우트에만 켜도록 되어 있음
+- `Dockerfile` 포함: `docker build -f apps/<name>/Dockerfile -t <name> .` (레포 루트에서). `turbo prune` → 설치/빌드 → production 의존성 + `dist` 만 담은 non-root 이미지
 
 ## 🧰 Root scripts
 
@@ -177,7 +178,7 @@ src/
 `.github/workflows/ci.yml`
 
 1. **check**: `yarn install --immutable` → `check:drift` → `typecheck` → `lint` → `test` → `build` (yarn / turbo 캐시)
-2. **scaffold**: `csr`, `server` 템플릿으로 실제 앱을 생성해서 `typecheck` / `lint` / `test` / `build` 후, 서버를 띄워 `/health` smoke test
+2. **scaffold**: `csr`, `server` 템플릿으로 실제 앱을 생성해서 `typecheck` / `lint` / `test` / `build` 후, 서버를 띄워 `/health` smoke test, 서버 Docker 이미지를 빌드·실행해서 `/health` 확인
 
 ## 📝 TODO
 
@@ -186,6 +187,5 @@ src/
   - `Root(공용 패키지, 스크립트) ─┬─ Client monorepo └─ Server monorepo` 형태가 맞지 않나 싶지만, 아직 프로젝트가 많지 않아서 현재 구조를 유지한다.
   - 프로젝트가 많아져 관리가 복잡해지면 그때 나눈다.
 - SSR 템플릿 (지금은 Next.js 안내만 출력)
-- SERVER 템플릿 Dockerfile (`turbo prune <app> --docker` + multi-stage)
 - 실제 인증 (지금 `AuthorizedRoute` / `httpClient` 토큰은 메모리에만 있는 stub)
 - ESLint type-checked 규칙 (`no-floating-promises` 등)

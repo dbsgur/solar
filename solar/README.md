@@ -19,7 +19,7 @@ yarn solar --help
 3. `PackageBuilder`
    - `apps/<name>` 이 이미 있거나 예약어면 중단
    - `node_modules`, `dist`, `yarn.lock`, `.env` 등은 제외하고 복사
-   - 텍스트 파일의 `1name1` / `1version1` 치환
+   - 텍스트 파일(`Dockerfile` 포함)의 `1name1` / `1version1` 치환
    - `.env.example` → `.env` 생성. `PORT` 는 다른 앱과 겹치지 않게 CSR 3000~ / SERVER 4000~ 에서 할당
      (앱마다 `.env` → `.env.example` → `package.json` 으로 판단한 코드 기본값 순. 값은 `dotenv.parse` 로 읽는다)
    - 실패 시 생성 중이던 폴더 삭제
