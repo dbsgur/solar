@@ -11,14 +11,14 @@
 
 ## ✨ What's inside
 
-| 영역                  | 구성                                                                                          |
-| --------------------- | --------------------------------------------------------------------------------------------- |
-| Monorepo              | Yarn 4 (berry, `node-modules` linker) workspaces + Turborepo                                  |
-| Scaffolder (`solar/`) | 대화형 / 비대화형 CLI → `solar/template/{csr,server}` 를 `apps/<name>` 로 복사                |
-| CSR 템플릿            | React 18 · TypeScript · Webpack 5 · React Router 6 · TanStack Query 5 · MUI 5 (다크모드 자동) |
-| SERVER 템플릿         | Koa · TypeScript · typedi · DDD 레이어 (application / domain / infrastructure)                |
-| 공용 패키지           | `@solar/date` (dayjs 래퍼), `@solar/utils`                                                    |
-| 품질                  | ESLint (airbnb) + Prettier · husky + lint-staged · GitHub Actions CI                          |
+| 영역                  | 구성                                                                                           |
+| --------------------- | ---------------------------------------------------------------------------------------------- |
+| Monorepo              | Yarn 4 (berry, `node-modules` linker) workspaces + Turborepo                                   |
+| Scaffolder (`solar/`) | 대화형 / 비대화형 CLI → `solar/template/{csr,server}` 를 `apps/<name>` 로 복사                 |
+| CSR 템플릿            | React 18 · TypeScript · Webpack 5 · React Router 6 · TanStack Query 5 · MUI 5 (다크모드 자동)  |
+| SERVER 템플릿         | Koa · TypeScript · typedi · DDD 레이어 (application / domain / infrastructure)                 |
+| 공용 패키지           | `@solar/date` (dayjs 래퍼), `@solar/utils`                                                     |
+| 품질                  | ESLint (airbnb + type-checked `no-floating-promises` 등) + Prettier · husky + lint-staged · CI |
 
 ## 🚀 Quick start
 
@@ -188,4 +188,3 @@ src/
   - 프로젝트가 많아져 관리가 복잡해지면 그때 나눈다.
 - SSR 템플릿 (지금은 Next.js 안내만 출력)
 - 실제 인증 (지금 `AuthorizedRoute` / `httpClient` 토큰은 메모리에만 있는 stub)
-- ESLint type-checked 규칙 (`no-floating-promises` 등)
