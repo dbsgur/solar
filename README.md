@@ -23,7 +23,7 @@
 ## 🚀 Quick start
 
 ```shell
-nvm use            # Node 20 (.nvmrc)
+nvm use            # Node 24 (.nvmrc)
 corepack enable    # yarn 4.1.0 (packageManager)
 yarn install
 
