@@ -63,9 +63,14 @@ module.exports = {
         '@typescript-eslint/no-floating-promises': [
           'error',
           {
-            // node:test 의 describe / it 은 Promise 를 반환하지만 await 할 필요가 없다.
+            // node:test 의 describe / it (+ .skip / .todo / .only, suite) 은 Promise 를 반환하지만 await 할 필요가 없다.
+            // NOTE: 이름 기반이라 하위 테스트 `t.test(...)` 의 await 누락은 잡지 못한다. 하위 테스트는 항상 await 할 것.
             allowForKnownSafeCalls: [
-              { from: 'package', package: 'node:test', name: ['describe', 'it', 'test'] },
+              {
+                from: 'package',
+                package: 'node:test',
+                name: ['describe', 'it', 'test', 'suite', 'skip', 'todo', 'only'],
+              },
             ],
           },
         ],

@@ -24,7 +24,7 @@
 
 ```shell
 nvm use            # Node 24 (.nvmrc)
-corepack enable    # yarn 4.1.0 (packageManager)
+corepack enable    # yarn 4.1.0 (packageManager). Node 25+ 는 corepack 이 빠졌으므로 먼저 npm i -g corepack
 yarn install
 
 yarn solar         # 대화형으로 앱 생성
