@@ -165,6 +165,27 @@ describe('PackageBuilder', () => {
       );
     });
 
+    it('fills empty *_SECRET= lines with a random value per app', async () => {
+      await write(
+        path.join(templateRoot, 'server/.env.example'),
+        'PORT=4000\nAUTH_SECRET=\nAPI_SECRET=keep-me\nNOT_A_SECRET_KEY=\n',
+      );
+      const a = await builder().create('server', { name: 'api-a', version: '1.0.0' });
+      const b = await builder().create('server', { name: 'api-b', version: '1.0.0' });
+      const envA = await fs.readFile(path.join(a.path, '.env'), 'utf-8');
+      const envB = await fs.readFile(path.join(b.path, '.env'), 'utf-8');
+      const secretA = /^AUTH_SECRET=([0-9a-f]{64})$/m.exec(envA)?.[1];
+      assert.ok(secretA, envA);
+      assert.notEqual(secretA, /^AUTH_SECRET=(.*)$/m.exec(envB)?.[1]);
+      assert.match(envA, /^API_SECRET=keep-me$/m);
+      assert.match(envA, /^NOT_A_SECRET_KEY=$/m);
+      // .env.example 은 그대로 (git 에 올라가는 파일)
+      assert.match(
+        await fs.readFile(path.join(a.path, '.env.example'), 'utf-8'),
+        /^AUTH_SECRET=$/m,
+      );
+    });
+
     it('does not create .env when the template has no .env.example', async () => {
       await fs.rm(path.join(templateRoot, 'server/.env.example'));
       const created = await builder().create('server', { name: 'api', version: '1.0.0' });

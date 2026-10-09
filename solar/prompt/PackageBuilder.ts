@@ -1,3 +1,4 @@
+import { randomBytes } from 'crypto';
 import fs from 'fs/promises';
 import path from 'path';
 import colors from 'colors/safe';
@@ -18,6 +19,7 @@ export interface CreatedApp {
 // NOTE: 템플릿별 기본 포트. 이미 다른 앱이 쓰고 있으면 1씩 올린다.
 const DEFAULT_PORTS: Record<TemplateName, number> = { csr: 3000, server: 4000 };
 const PORT_LINE = /^PORT=(\d+)[ \t]*$/m;
+const EMPTY_SECRET_LINE = /^([A-Z0-9_]*SECRET)=[ \t]*$/gm;
 
 const DEFAULT_ROOTS = {
   templateRoot: path.resolve(__dirname, '../template'),
@@ -230,9 +232,14 @@ export class PackageBuilder {
     const used = await this.usedPorts(name);
     let port = basePort;
     while (used.has(port)) port += 1;
-    const env = PORT_LINE.test(example)
+    const withPort = PORT_LINE.test(example)
       ? example.replace(PORT_LINE, `PORT=${port}`)
       : `${example.replace(/\n?$/, '\n')}PORT=${port}\n`;
+    // NOTE: 비어 있는 *_SECRET= 은 앱마다 다른 랜덤 값으로 채운다. (.env 는 git 에 올라가지 않음)
+    const env = withPort.replace(
+      EMPTY_SECRET_LINE,
+      (_line, key: string) => `${key}=${randomBytes(32).toString('hex')}`,
+    );
     await fs.writeFile(path.join(dest, '.env'), env, { encoding: 'utf-8', flag: 'wx' });
     return port;
   }

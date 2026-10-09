@@ -26,6 +26,7 @@ describe('config', () => {
             TRUST_PROXY: '1',
             CORS_ORIGIN: 'https://a.com, https://b.com,',
             COMMIT_HASH: 'abc123',
+            AUTH_SECRET: 'x'.repeat(32),
         });
         assert.equal(config.isProduction, true);
         assert.equal(config.port, 8080);
@@ -53,6 +54,38 @@ describe('config', () => {
                 (error: unknown) =>
                     error instanceof EnvError && error.message.includes(name),
             );
+        });
+    });
+
+    describe('AUTH_SECRET', () => {
+        it('falls back to a dev secret outside production', () => {
+            const config = loadConfig({});
+            assert.equal(config.authSecretIsDefault, true);
+            assert.ok(config.authSecret.length >= 32);
+        });
+
+        it('is required in production', () => {
+            assert.throws(
+                () => loadConfig({ NODE_ENV: 'production' }),
+                /AUTH_SECRET/,
+            );
+        });
+
+        it('rejects short secrets without echoing them', () => {
+            assert.throws(
+                () => loadConfig({ AUTH_SECRET: 'short-secret-value' }),
+                (error: unknown) =>
+                    error instanceof EnvError &&
+                    !error.message.includes('short-secret-value'),
+            );
+        });
+
+        it('accepts a real secret', () => {
+            const config = loadConfig({
+                NODE_ENV: 'production',
+                AUTH_SECRET: 'a'.repeat(64),
+            });
+            assert.equal(config.authSecretIsDefault, false);
         });
     });
 

@@ -41,6 +41,40 @@ export function str(env: Env, name: string, fallback: string): string {
     return raw(env, name) ?? fallback;
 }
 
+/** 개발용 기본 secret. production 에서는 절대 쓰이지 않는다. (아래 secret() 참고) */
+export const DEV_SECRET =
+    'insecure-development-secret-do-not-use-in-production';
+
+/**
+ * 서명 키 같은 비밀값. production 에서 비어 있으면 EnvError (기본값으로 조용히 뜨지 않게).
+ * 개발 환경에서 비어 있으면 DEV_SECRET 을 쓴다.
+ * NOTE: 에러 메시지에 실제 값을 남기지 않는다.
+ */
+export function secret(
+    env: Env,
+    name: string,
+    {
+        isProduction,
+        minLength = 32,
+    }: { isProduction: boolean; minLength?: number },
+): string {
+    const value = raw(env, name);
+    if (value === undefined) {
+        if (isProduction) {
+            throw new EnvError(
+                name,
+                '',
+                `a secret of at least ${minLength} characters (required in production)`,
+            );
+        }
+        return DEV_SECRET;
+    }
+    if (value.length < minLength) {
+        throw new EnvError(name, '***', `at least ${minLength} characters`);
+    }
+    return value;
+}
+
 /** 콤마로 구분된 목록 */
 export function list(env: Env, name: string): string[] {
     return (raw(env, name) ?? '')
