@@ -66,6 +66,12 @@ API 서버(`--type server`)의 `/health` 를 TanStack Query 로 호출해서 연
 | -------------------------------------------- |
 | ![CSR 템플릿 - 404](docs/images/csr-404.png) |
 
+SERVER 템플릿의 `/auth/*` 와 붙여서 가입 / 로그인 / 로그인 필요 화면(`AuthorizedRoute`)까지 바로 동작한다.
+
+| 로그인 (실패 시 서버 에러 메시지)                 | 마이페이지 (`/auth/me`)                                |
+| ------------------------------------------------- | ------------------------------------------------------ |
+| ![CSR 템플릿 - 로그인](docs/images/csr-login.png) | ![CSR 템플릿 - 마이페이지](docs/images/csr-mypage.png) |
+
 ### 예제 앱: diary (`apps/diary-client` + `apps/diary-server`)
 
 일기를 쓰면 OpenAI 로 시 / 랩 가사 / 그림으로 바꿔주는 앱. 템플릿으로 만든 앱이 실제로 어떻게 확장되는지 보여주는 예제다.
@@ -115,11 +121,14 @@ src/app/
 ├── hooks/           # react-query 훅 (queryKey 관리)
 ├── repositories/    # API 호출 (httpClient)
 ├── models/          # 도메인 타입
-└── libs/            # http-client(axios), react-query, storage, auth-router
+└── libs/            # http-client(axios), react-query, storage, auth(토큰 저장소), auth-router
 ```
 
 - import alias: `~components`, `~screens`, `~routes`, `~hooks`, `~repositories`, `~models`, `~libs/*`, `~assets/*`
 - `API_HOST` 는 `.env` → webpack `DefinePlugin` 으로 `__API_HOST__` 에 주입 (기본 `http://localhost:4000`)
+- 인증: 토큰은 `localStorage` 에 저장 (`~libs/auth` 의 `authToken`, `useAuthToken`) → 새로고침해도 유지, 다른 탭의 로그인/로그아웃도 반영
+  - 토큰을 실은 요청이 `401` 이면 자동 로그아웃, `AuthorizedRoute redirectTo="/login"` 이 원래 가려던 곳(`state.from`)을 기억
+  - `localStorage` 토큰은 XSS 에 노출되므로, 더 강한 보호가 필요하면 서버에서 httpOnly 쿠키로 바꿀 것
 
 ### SERVER 템플릿
 
@@ -187,4 +196,3 @@ src/
   - `Root(공용 패키지, 스크립트) ─┬─ Client monorepo └─ Server monorepo` 형태가 맞지 않나 싶지만, 아직 프로젝트가 많지 않아서 현재 구조를 유지한다.
   - 프로젝트가 많아져 관리가 복잡해지면 그때 나눈다.
 - SSR 템플릿 (지금은 Next.js 안내만 출력)
-- 실제 인증 (지금 `AuthorizedRoute` / `httpClient` 토큰은 메모리에만 있는 stub)

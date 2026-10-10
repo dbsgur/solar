@@ -1,0 +1,128 @@
+import assert from 'node:assert/strict';
+import { afterEach, beforeEach, describe, it } from 'node:test';
+import { AxiosAdapter, AxiosError, InternalAxiosRequestConfig } from 'axios';
+import { authToken } from '~libs/auth';
+import { httpClient } from '~libs/http-client';
+
+/** localStorage + window 이벤트의 최소 구현 */
+class MemoryStorage {
+  map = new Map<string, string>();
+
+  getItem(key: string) {
+    return this.map.get(key) ?? null;
+  }
+
+  setItem(key: string, value: string) {
+    this.map.set(key, String(value));
+  }
+
+  removeItem(key: string) {
+    this.map.delete(key);
+  }
+
+  clear() {
+    this.map.clear();
+  }
+}
+
+type Listener = (event: { key: string | null }) => void;
+const g = globalThis as { window?: unknown };
+let local: MemoryStorage;
+let storageListeners: Listener[];
+
+/** 응답 status 를 정하고, 받은 요청의 Authorization 헤더를 기록하는 adapter */
+const respond = (status: number) => {
+  const seen: unknown[] = [];
+  const adapter: AxiosAdapter = async (config: InternalAxiosRequestConfig) => {
+    seen.push(config.headers.Authorization);
+    const response = { data: { data: 'ok' }, status, statusText: '', headers: {}, config };
+    if (status >= 400) {
+      throw new AxiosError('failed', AxiosError.ERR_BAD_RESPONSE, config, null, response);
+    }
+    return response;
+  };
+  return { adapter, seen };
+};
+
+beforeEach(() => {
+  local = new MemoryStorage();
+  storageListeners = [];
+  g.window = {
+    localStorage: local,
+    sessionStorage: new MemoryStorage(),
+    addEventListener: (type: string, listener: Listener) => {
+      if (type === 'storage') storageListeners.push(listener);
+    },
+  };
+});
+
+afterEach(() => {
+  authToken.set(null);
+  delete g.window;
+});
+
+describe('authToken', () => {
+  it('restores a saved token into httpClient on init()', async () => {
+    local.setItem('auth.token', 'saved');
+    authToken.init();
+    const { adapter, seen } = respond(200);
+    await httpClient.get('/me', { adapter });
+    assert.equal(seen[0], 'Bearer saved');
+  });
+
+  it('persists, notifies subscribers, and clears', () => {
+    authToken.init();
+    let calls = 0;
+    const unsubscribe = authToken.subscribe(() => {
+      calls += 1;
+    });
+    authToken.set('t1');
+    assert.equal(local.getItem('auth.token'), 't1');
+    assert.equal(authToken.get(), 't1');
+    authToken.set(null);
+    assert.equal(local.getItem('auth.token'), null);
+    unsubscribe();
+    authToken.set('t2');
+    assert.equal(calls, 2);
+  });
+
+  it('logs out when an authenticated request gets 401', async () => {
+    authToken.init();
+    authToken.set('expired');
+    await assert.rejects(httpClient.get('/me', { adapter: respond(401).adapter }));
+    assert.equal(authToken.get(), null);
+    assert.equal(httpClient.hasAuthorization(), false);
+  });
+
+  it('does not log out on a 401 without a token (e.g. wrong password on /auth/login)', async () => {
+    authToken.init();
+    let calls = 0;
+    authToken.subscribe(() => {
+      calls += 1;
+    });
+    await assert.rejects(httpClient.post('/auth/login', {}, { adapter: respond(401).adapter }));
+    // 토큰 없이 받은 401 은 로그아웃 이벤트를 만들지 않는다.
+    assert.equal(calls, 0);
+    authToken.set('kept');
+    await assert.rejects(httpClient.get('/x', { adapter: respond(403).adapter }));
+    assert.equal(authToken.get(), 'kept');
+    assert.equal(calls, 1);
+  });
+
+  it('follows login / logout from another tab (storage event)', async () => {
+    authToken.init();
+    let calls = 0;
+    authToken.subscribe(() => {
+      calls += 1;
+    });
+    local.setItem('auth.token', 'from-other-tab');
+    storageListeners.forEach((listener) => listener({ key: 'auth.token' }));
+    const { adapter, seen } = respond(200);
+    await httpClient.get('/me', { adapter });
+    assert.equal(seen[0], 'Bearer from-other-tab');
+    assert.equal(calls, 1);
+    // 관계없는 key 는 무시
+    storageListeners.forEach((listener) => listener({ key: 'other' }));
+    assert.equal(calls, 1);
+  });
+});

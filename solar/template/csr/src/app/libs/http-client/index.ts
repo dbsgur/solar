@@ -12,6 +12,8 @@ class HttpClient {
 
   private authorization = '';
 
+  private unauthorizedHandler: (() => void) | null = null;
+
   private constructor() {
     this.httpInstance = axios.create({
       baseURL: __API_HOST__,
@@ -30,6 +32,10 @@ class HttpClient {
     this.httpInstance.interceptors.response.use(
       (res) => res,
       (err) => {
+        // NOTE: 토큰을 실어 보낸 요청이 401 이면 토큰이 만료/폐기된 것이다. (로그인 실패 401 은 제외)
+        if (err?.response?.status === 401 && err?.config?.headers?.Authorization) {
+          this.unauthorizedHandler?.();
+        }
         // NOTE: 서버 템플릿의 에러 포맷 `{ error: { message } }` 을 Error.message 로 끌어올린다.
         const message = err?.response?.data?.error?.message ?? err?.response?.data?.errorMessage;
         if (message) err.message = message;
@@ -48,6 +54,11 @@ class HttpClient {
 
   setAuthorization(authorization: string) {
     this.authorization = authorization;
+  }
+
+  /** 토큰을 실어 보낸 요청이 401 을 받으면 호출된다. (~libs/auth 가 로그아웃 처리에 사용) */
+  onUnauthorized(handler: (() => void) | null) {
+    this.unauthorizedHandler = handler;
   }
 
   /** `{ data }` envelope 이 없는 응답(text, 외부 API 등)용. 응답 body 를 그대로 반환한다. */

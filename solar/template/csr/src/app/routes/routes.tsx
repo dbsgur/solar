@@ -1,8 +1,8 @@
 import { createBrowserRouter } from 'react-router-dom';
 import { Layout, NotFound, RouteError } from '~components';
-import { UnauthorizedRoute } from '~libs/auth-router';
-import { HomeScreen } from '~screens';
-import { ROUTE_ROOT } from './const';
+import { AuthorizedRoute, UnauthorizedRoute } from '~libs/auth-router';
+import { HomeScreen, LoginScreen, MyPageScreen } from '~screens';
+import { ROUTE_LOGIN, ROUTE_MYPAGE, ROUTE_ROOT } from './const';
 
 export const AppRouter = createBrowserRouter([
   {
@@ -15,10 +15,17 @@ export const AppRouter = createBrowserRouter([
         // NOTE: pathless 라우트에 errorElement 를 두면 에러가 나도 Layout(헤더)은 유지된다.
         errorElement: <RouteError />,
         element: <UnauthorizedRoute />,
-        children: [{ index: true, element: <HomeScreen /> }],
+        children: [
+          { index: true, element: <HomeScreen /> },
+          { path: ROUTE_LOGIN, element: <LoginScreen /> },
+        ],
       },
-      // NOTE: 로그인이 필요한 화면은 AuthorizedRoute 아래에 둔다.
-      // { element: <AuthorizedRoute />, children: [{ path: 'mypage', element: <MyPageScreen /> }] },
+      {
+        // NOTE: 로그인이 필요한 화면은 AuthorizedRoute 아래에 둔다.
+        errorElement: <RouteError />,
+        element: <AuthorizedRoute redirectTo={ROUTE_LOGIN} />,
+        children: [{ path: ROUTE_MYPAGE, element: <MyPageScreen /> }],
+      },
       { path: '*', element: <NotFound /> },
     ],
   },
