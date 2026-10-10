@@ -46,28 +46,36 @@ export const DEV_SECRET =
     'insecure-development-secret-do-not-use-in-production';
 
 /**
- * 서명 키 같은 비밀값. production 에서 비어 있으면 EnvError (기본값으로 조용히 뜨지 않게).
- * 개발 환경에서 비어 있으면 DEV_SECRET 을 쓴다.
+ * 서명 키 같은 비밀값. 비어 있으면 EnvError (기본값으로 조용히 뜨지 않게).
+ * allowDevDefault(NODE_ENV 가 명시적으로 development / test)일 때만 비어 있으면 DEV_SECRET 을 쓴다.
+ * NOTE: NODE_ENV 없이 `node dist/index.js` 로 띄운 서버가 공개된 키로 서명하는 일을 막는다.
  * NOTE: 에러 메시지에 실제 값을 남기지 않는다.
  */
 export function secret(
     env: Env,
     name: string,
     {
-        isProduction,
+        allowDevDefault,
         minLength = 32,
-    }: { isProduction: boolean; minLength?: number },
+    }: { allowDevDefault: boolean; minLength?: number },
 ): string {
     const value = raw(env, name);
     if (value === undefined) {
-        if (isProduction) {
+        if (!allowDevDefault) {
             throw new EnvError(
                 name,
                 '',
-                `a secret of at least ${minLength} characters (required in production)`,
+                `a secret of at least ${minLength} characters (required unless NODE_ENV is development / test)`,
             );
         }
         return DEV_SECRET;
+    }
+    if (value === DEV_SECRET && !allowDevDefault) {
+        throw new EnvError(
+            name,
+            '***',
+            'a real secret, not the public dev default',
+        );
     }
     if (value.length < minLength) {
         throw new EnvError(name, '***', `at least ${minLength} characters`);

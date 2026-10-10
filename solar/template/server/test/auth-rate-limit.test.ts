@@ -39,4 +39,12 @@ it('rate limits login attempts per IP with a JSON 429', async () => {
         ((await last.json()) as { error: { status: number } }).error.status,
         429,
     );
+
+    // 가입은 버킷이 따로라서 막히지 않는다.
+    const signup = await fetch(`${baseUrl}/auth/signup`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email: 'new@b.co', password: 'password123' }),
+    });
+    assert.equal(signup.status, 201);
 });

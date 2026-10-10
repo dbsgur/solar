@@ -7,7 +7,12 @@ dotenv.config();
 export function loadConfig(env: Env = process.env) {
     const nodeEnv = str(env, 'NODE_ENV', 'development');
     const isProduction = nodeEnv === 'production';
-    const authSecret = secret(env, 'AUTH_SECRET', { isProduction });
+    const authSecret = secret(env, 'AUTH_SECRET', {
+        // NOTE: NODE_ENV 가 비어 있으면 개발용 키를 허용하지 않는다.
+        allowDevDefault: ['development', 'test'].includes(
+            env.NODE_ENV?.trim() ?? '',
+        ),
+    });
     return {
         env: nodeEnv,
         isProduction,
@@ -21,9 +26,10 @@ export function loadConfig(env: Env = process.env) {
         /** 토큰 서명 키 (HS256). `openssl rand -hex 32` 로 만든다. */
         authSecret,
         authSecretIsDefault: authSecret === DEV_SECRET,
-        /** 토큰 유효 시간(초). 기본 1일 */
+        /** 토큰 유효 시간(초). 기본 1일, 최대 30일 (토큰 폐기 수단이 없으므로 짧게 유지) */
         authTokenTtlSeconds: int(env, 'AUTH_TOKEN_TTL_SECONDS', 86_400, {
             min: 60,
+            max: 30 * 86_400,
         }),
         /** 가입 / 로그인 요청 제한 (IP 당, 분) */
         authRateLimitPerMinute: int(env, 'AUTH_RATE_LIMIT_PER_MINUTE', 10, {

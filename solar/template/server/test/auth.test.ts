@@ -47,8 +47,8 @@ beforeEach(() => {
     Container.reset();
 });
 
-// NOTE: 가입/로그인은 IP 당 분당 AUTH_RATE_LIMIT_PER_MINUTE(기본 10) 회로 제한된다.
-//       이 파일의 signup/login 호출 합계가 그보다 작아야 한다. (429 테스트는 auth-rate-limit.test.ts)
+// NOTE: 가입/로그인은 각각 IP 당 분당 AUTH_RATE_LIMIT_PER_MINUTE(기본 10) 회로 제한된다.
+//       이 파일의 signup 호출, login 호출이 각각 그보다 작아야 한다. (429 테스트는 auth-rate-limit.test.ts)
 describe('auth', () => {
     it('signs up, then reads /auth/me with the token', async () => {
         const res = await post('/auth/signup', {
@@ -127,8 +127,32 @@ describe('auth', () => {
         assert.equal((await me(wrongKey)).status, 401);
     });
 
-    it('returns 401 when the token user no longer exists', async () => {
+    it('returns 401 (with WWW-Authenticate) when the token user no longer exists', async () => {
         const token = signToken('deleted-user', config.authSecret, 60);
-        assert.equal((await me(token)).status, 401);
+        const res = await me(token);
+        assert.equal(res.status, 401);
+        assert.equal(res.headers.get('www-authenticate'), 'Bearer');
+    });
+
+    it('rejects pathological emails fast (no regex backtracking)', async () => {
+        const started = Date.now();
+        const res = await post('/auth/signup', {
+            email: `a@${'.'.repeat(100_000)}@`,
+            password: PASSWORD,
+        });
+        assert.equal(res.status, 400);
+        assert.ok(Date.now() - started < 1000, 'took too long');
+    });
+
+    it('treats NFC / NFD forms of the same password as equal', async () => {
+        const nfc = '비밀번호입니다1'.normalize('NFC');
+        const nfd = nfc.normalize('NFD');
+        assert.notEqual(nfc, nfd);
+        await post('/auth/signup', { email: 'ko@example.com', password: nfc });
+        const res = await post('/auth/login', {
+            email: 'ko@example.com',
+            password: nfd,
+        });
+        assert.equal(res.status, 200);
     });
 });

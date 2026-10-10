@@ -9,9 +9,11 @@ import {
 } from '../../../libs';
 import { HttpError } from '../../../middlewares';
 import {
+    EMAIL_MAX,
     PASSWORD_MAX,
     User,
     normalizeEmail,
+    normalizePassword,
     validateCredentials,
 } from '../domain/model';
 import { UserRepository } from '../infrastructure/repository';
@@ -65,13 +67,14 @@ export class AuthService {
         if (
             typeof email !== 'string' ||
             typeof password !== 'string' ||
-            password.length > PASSWORD_MAX
+            email.length > EMAIL_MAX ||
+            normalizePassword(password).length > PASSWORD_MAX
         ) {
             throw invalid;
         }
         const user = this.users.findByEmail(normalizeEmail(email));
         const matches = await verifyPassword(
-            password,
+            normalizePassword(password),
             user?.passwordHash ?? (await dummyHash),
         );
         if (!user || !matches) throw invalid;

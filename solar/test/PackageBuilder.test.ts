@@ -165,10 +165,17 @@ describe('PackageBuilder', () => {
       );
     });
 
-    it('fills empty *_SECRET= lines with a random value per app', async () => {
+    it('keeps CRLF line endings when filling secrets', async () => {
+      await write(path.join(templateRoot, 'server/.env.example'), 'PORT=4000\r\nAUTH_SECRET=\r\n');
+      const created = await builder().create('server', { name: 'api', version: '1.0.0' });
+      const env = await fs.readFile(path.join(created.path, '.env'), 'utf-8');
+      assert.match(env, /^AUTH_SECRET=[0-9a-f]{64}\r$/m);
+    });
+
+    it('fills an empty AUTH_SECRET= with a random value per app', async () => {
       await write(
         path.join(templateRoot, 'server/.env.example'),
-        'PORT=4000\nAUTH_SECRET=\nAPI_SECRET=keep-me\nNOT_A_SECRET_KEY=\n',
+        'PORT=4000\nAUTH_SECRET=\nAPI_SECRET=keep-me\nOAUTH_CLIENT_SECRET=\n',
       );
       const a = await builder().create('server', { name: 'api-a', version: '1.0.0' });
       const b = await builder().create('server', { name: 'api-b', version: '1.0.0' });
@@ -178,7 +185,8 @@ describe('PackageBuilder', () => {
       assert.ok(secretA, envA);
       assert.notEqual(secretA, /^AUTH_SECRET=(.*)$/m.exec(envB)?.[1]);
       assert.match(envA, /^API_SECRET=keep-me$/m);
-      assert.match(envA, /^NOT_A_SECRET_KEY=$/m);
+      // 외부에서 발급받는 값은 채우지 않는다.
+      assert.match(envA, /^OAUTH_CLIENT_SECRET=$/m);
       // .env.example 은 그대로 (git 에 올라가는 파일)
       assert.match(
         await fs.readFile(path.join(a.path, '.env.example'), 'utf-8'),

@@ -41,6 +41,10 @@ export const errorHandlerMiddleware = async (ctx: Context, next: Next) => {
         }
         const expose = trusted && error.expose !== false && status < 500;
         ctx.status = status;
+        // NOTE: RFC 9110: 401 응답에는 WWW-Authenticate 가 있어야 한다.
+        if (status === 401 && !ctx.response.get('WWW-Authenticate')) {
+            ctx.set('WWW-Authenticate', 'Bearer');
+        }
         ctx.body = {
             error: {
                 status,
