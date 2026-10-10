@@ -109,6 +109,49 @@ describe('authToken', () => {
     assert.equal(calls, 1);
   });
 
+  it('ignores a late 401 from a request sent with an older token', async () => {
+    authToken.init();
+    authToken.set('old');
+    // 401 응답이 늦게 도착하는 사이에 새 토큰으로 다시 로그인한다.
+    const slow: AxiosAdapter = async (config) => {
+      authToken.set('new');
+      throw new AxiosError('expired', AxiosError.ERR_BAD_RESPONSE, config, null, {
+        data: null,
+        status: 401,
+        statusText: '',
+        headers: {},
+        config,
+      });
+    };
+    await assert.rejects(httpClient.get('/slow', { adapter: slow }));
+    assert.equal(authToken.get(), 'new');
+  });
+
+  it('sends the token only to the API origin', async () => {
+    authToken.init();
+    authToken.set('secret-token');
+    const { adapter, seen } = respond(200);
+    await httpClient.raw({ url: '/relative', adapter });
+    await httpClient.raw({ url: 'http://api.test/absolute', adapter });
+    await httpClient.raw({ url: 'https://evil.example/steal', adapter });
+    await httpClient.raw({ url: '//evil.example/steal', adapter });
+    assert.deepEqual(seen, ['Bearer secret-token', 'Bearer secret-token', undefined, undefined]);
+  });
+
+  it('keeps the token in memory when localStorage is unavailable', () => {
+    g.window = {
+      get localStorage(): Storage {
+        throw new DOMException('denied', 'SecurityError');
+      },
+      addEventListener: () => {},
+    };
+    authToken.init();
+    authToken.set('mem');
+    assert.equal(authToken.get(), 'mem');
+    authToken.set(null);
+    assert.equal(authToken.get(), null);
+  });
+
   it('follows login / logout from another tab (storage event)', async () => {
     authToken.init();
     let calls = 0;

@@ -5,7 +5,9 @@ import { authRepository, healthRepository } from '~repositories';
 
 export const queryKeys = {
   health: ['health'] as const,
-  me: ['auth', 'me'] as const,
+  /** NOTE: 토큰별로 캐시한다. 다른 탭에서 계정을 바꾸거나 401 로 로그아웃돼도 이전 유저가 보이지 않게. */
+  me: (token: string | null) => ['auth', 'me', token] as const,
+  meAll: ['auth', 'me'] as const,
 };
 
 export const useHealth = () =>
@@ -19,7 +21,7 @@ export const useHealth = () =>
 export const useMe = () => {
   const token = useAuthToken();
   return useQuery({
-    queryKey: queryKeys.me,
+    queryKey: queryKeys.me(token),
     queryFn: authRepository.me,
     enabled: !!token,
     retry: false,
@@ -29,8 +31,9 @@ export const useMe = () => {
 const useOnAuthenticated = () => {
   const queryClient = useQueryClient();
   return ({ user, token }: AuthResult) => {
+    // NOTE: 캐시를 먼저 채워야 토큰이 바뀌며 리렌더될 때 /auth/me 를 다시 부르지 않는다.
+    queryClient.setQueryData(queryKeys.me(token), user);
     authToken.set(token);
-    queryClient.setQueryData(queryKeys.me, user);
   };
 };
 
@@ -45,6 +48,6 @@ export const useLogout = () => {
   return () => {
     authToken.set(null);
     // NOTE: 다른 유저 정보가 캐시에 남지 않도록 지운다.
-    queryClient.removeQueries({ queryKey: queryKeys.me });
+    queryClient.removeQueries({ queryKey: queryKeys.meAll });
   };
 };

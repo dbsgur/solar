@@ -5,6 +5,7 @@ import CardContent from '@mui/material/CardContent';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
+import { isAxiosError } from 'axios';
 import { FormEvent, useState } from 'react';
 import { Location, Navigate, useLocation } from 'react-router-dom';
 import { useLogin, useSignup } from '~hooks';
@@ -12,6 +13,12 @@ import { useAuthToken } from '~libs/auth';
 import { ROUTE_MYPAGE } from '~routes/const';
 
 type Mode = 'login' | 'signup';
+
+/** 서버가 준 메시지는 그대로, 응답 자체가 없으면(네트워크/타임아웃) 안내 문구로 */
+const errorMessage = (error: Error) =>
+  isAxiosError(error) && !error.response
+    ? '서버에 연결할 수 없어요. 잠시 후 다시 시도해주세요.'
+    : error.message;
 
 function LoginScreen() {
   const token = useAuthToken();
@@ -22,7 +29,8 @@ function LoginScreen() {
   const mutation = mode === 'login' ? login : signup;
 
   // NOTE: AuthorizedRoute 가 보낸 경우 원래 가려던 곳으로 돌려보낸다.
-  const from = (location.state as { from?: Location } | null)?.from?.pathname ?? ROUTE_MYPAGE;
+  // (pathname 뿐 아니라 search / hash 도 유지)
+  const from = (location.state as { from?: Location } | null)?.from ?? ROUTE_MYPAGE;
   if (token) return <Navigate to={from} replace />;
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -47,7 +55,7 @@ function LoginScreen() {
           <Typography variant="h5" fontWeight={700}>
             {mode === 'login' ? '로그인' : '회원가입'}
           </Typography>
-          {mutation.isError && <Alert severity="error">{mutation.error.message}</Alert>}
+          {mutation.isError && <Alert severity="error">{errorMessage(mutation.error)}</Alert>}
           <TextField name="email" type="email" label="이메일" autoComplete="email" required />
           <TextField
             name="password"

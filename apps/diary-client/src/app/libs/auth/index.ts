@@ -5,6 +5,21 @@ import { storage } from '~libs/storage';
 const KEY = 'auth.token';
 const listeners = new Set<() => void>();
 
+// NOTE: 프라이빗 모드 / 용량 초과 등으로 localStorage 에 못 쓰면 메모리에만 들고 있는다. (새로고침하면 사라짐)
+let memoryToken: string | null = null;
+let useMemory = false;
+
+const persist = (token: string | null) => {
+  try {
+    if (token) storage.setItem(KEY, token, 'local');
+    else storage.removeItem(KEY, 'local');
+    useMemory = storage.getItem(KEY, 'local') !== token;
+  } catch {
+    useMemory = true;
+  }
+  memoryToken = token;
+};
+
 const apply = (token: string | null) => httpClient.setAuthorization(token ? `Bearer ${token}` : '');
 const notify = () => listeners.forEach((listener) => listener());
 
@@ -14,12 +29,11 @@ const notify = () => listeners.forEach((listener) => listener());
  */
 export const authToken = {
   get(): string | null {
-    return storage.getItem(KEY, 'local');
+    return useMemory ? memoryToken : storage.getItem(KEY, 'local');
   },
 
   set(token: string | null) {
-    if (token) storage.setItem(KEY, token, 'local');
-    else storage.removeItem(KEY, 'local');
+    persist(token);
     apply(token);
     notify();
   },
