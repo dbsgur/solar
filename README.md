@@ -40,11 +40,11 @@ yarn solar --name my-api --type server --version 0.1.0
 yarn solar --help
 ```
 
-| 옵션            | 설명                                                    |
-| --------------- | ------------------------------------------------------- |
-| `-n, --name`    | 앱 이름. `apps/<name>` 으로 생성 (소문자/숫자/`-._~`)   |
-| `-t, --type`    | `csr` \| `server` \| `ssr` (ssr 은 Next.js 안내만 출력) |
-| `-v, --version` | `package.json` version (기본 `1.0.0`)                   |
+| 옵션            | 설명                                                  |
+| --------------- | ----------------------------------------------------- |
+| `-n, --name`    | 앱 이름. `apps/<name>` 으로 생성 (소문자/숫자/`-._~`) |
+| `-t, --type`    | `csr` \| `server` \| `ssr` (Next.js App Router)       |
+| `-v, --version` | `package.json` version (기본 `1.0.0`)                 |
 
 - 이미 있는 폴더나 예약된 이름(`solar` 등)이면 덮어쓰지 않고 에러로 종료한다.
 - 생성 중 실패하면 만들다 만 폴더를 지운다.
@@ -71,6 +71,14 @@ SERVER 템플릿의 `/auth/*` 와 붙여서 가입 / 로그인 / 로그인 필�
 | 로그인 (실패 시 서버 에러 메시지)                 | 마이페이지 (`/auth/me`)                                |
 | ------------------------------------------------- | ------------------------------------------------------ |
 | ![CSR 템플릿 - 로그인](docs/images/csr-login.png) | ![CSR 템플릿 - 마이페이지](docs/images/csr-mypage.png) |
+
+### SSR 템플릿 (`yarn solar --type ssr` 직후)
+
+서버 컴포넌트가 API 서버의 `/health` 를 서버에서 호출해서 HTML 로 내려준다. (브라우저는 API 를 직접 호출하지 않음)
+
+| Light                                                 | Dark                                                | 404                                          |
+| ----------------------------------------------------- | --------------------------------------------------- | -------------------------------------------- |
+| ![SSR 템플릿 - light](docs/images/ssr-home-light.png) | ![SSR 템플릿 - dark](docs/images/ssr-home-dark.png) | ![SSR 템플릿 - 404](docs/images/ssr-404.png) |
 
 ### 예제 앱: diary (`apps/diary-client` + `apps/diary-server`)
 
@@ -103,7 +111,8 @@ SERVER 템플릿의 `/auth/*` 와 붙여서 가입 / 로그인 / 로그인 필�
 │   ├── prompt/              # TextInput, Selection, ProgressBar, PackageBuilder, args
 │   ├── template/
 │   │   ├── csr/
-│   │   └── server/
+│   │   ├── server/
+│   │   └── ssr/
 │   └── test/                # node:test 단위 테스트
 ├── client-config.json       # CSR 앱 공용 tsconfig
 ├── server-config.json       # 서버 / 패키지 공용 tsconfig
@@ -153,6 +162,25 @@ src/
 - multipart(파일 업로드)는 전역으로 꺼져 있고, 필요한 라우트에만 켜도록 되어 있음
 - `Dockerfile` 포함: `docker build -f apps/<name>/Dockerfile -t <name> .` (레포 루트에서). `turbo prune` → 설치/빌드 → production 의존성 + `dist` 만 담은 non-root 이미지
 
+### SSR 템플릿 (Next.js App Router)
+
+```
+src/
+├── app/
+│   ├── layout.tsx       # 공통 레이아웃 + metadata
+│   ├── page.tsx         # 서버 컴포넌트: API /health 를 서버에서 호출해서 렌더링
+│   ├── not-found.tsx    # 404
+│   ├── error.tsx        # 렌더링 에러 경계 (client component)
+│   └── api/ping/        # Route Handler 예시
+└── lib/api.ts           # 서버 전용 fetch (timeout, no-store, { ok, data } | { ok: false, error })
+scripts/next.cjs         # .env 를 먼저 읽고 next 실행 (PORT 가 .env 에서 적용되도록)
+```
+
+- `API_URL` 은 서버에서만 읽으므로 브라우저 번들에 들어가지 않는다. 브라우저에서 필요한 값은 `NEXT_PUBLIC_` 접두사로 따로 만들 것
+- API 서버가 꺼져 있어도 페이지는 `offline` 으로 렌더링된다 (에러로 죽지 않음)
+- `output: 'standalone'` → `.next/standalone` 만으로 배포 가능
+- 다른 앱과 달리 Next.js 가 번들링하므로 `client-config.json` 을 쓰지 않는다
+
 ## 🧰 Root scripts
 
 | 명령               | 설명                                           |
@@ -175,7 +203,10 @@ src/
 | `solar`              | 인자 파싱 / 검증, `PackageBuilder` (temp 폴더에 생성 → placeholder 치환, 무시 파일, 덮어쓰기 방지, 롤백, `.env` PORT 할당) |
 | SERVER 템플릿        | `createApp().listen(0)` + `fetch` 통합 테스트 (health, JSON 404/405/429, 깨진 JSON 400, request-id, example CRUD)          |
 | SERVER 템플릿 config | 환경 변수 검증 (`TRUST_PROXY=true`, `PORT=abc` 등은 시작 시 에러)                                                          |
+| SERVER 템플릿 auth   | 가입 / 로그인 / `me`, 토큰 위조·만료, 미가입·비밀번호 틀림 동일 401, 로그인 rate limit, `AUTH_SECRET` 필수(production)     |
 | CSR 템플릿           | `httpClient` (`{ data }` 언랩, 서버 에러 메시지 → `Error.message`, Authorization), `storage` (차단된 환경에서도 안전)      |
+| CSR 템플릿 auth      | 토큰 저장소 (탭 간 동기화, 저장소 차단 시 메모리), 401 자동 로그아웃 (오래된 요청 무시), 다른 origin 에 토큰 안 보냄       |
+| SSR 템플릿           | `apiGet` (성공 / HTTP 에러 / 네트워크 에러 / timeout 을 throw 없이 결과로 반환)                                            |
 | `diary-server`       | 입력 검증, OpenAI 키 없을 때 503 (실제 OpenAI 호출 없음)                                                                   |
 | `@solar/date`        | 호스트 TZ 4종 × 대상 TZ 6종 × 2024년 전체 날짜로 `startOfDay` / `endOfDay` DST 검증 + 달력 연산                            |
 | `@solar/utils`       | `stripUndefined`, `conversionRate`, `isEqual`, `strippedUnchanged`                                                         |
@@ -187,7 +218,7 @@ src/
 `.github/workflows/ci.yml`
 
 1. **check**: `yarn install --immutable` → `check:drift` → `typecheck` → `lint` → `test` → `build` (yarn / turbo 캐시)
-2. **scaffold**: `csr`, `server` 템플릿으로 실제 앱을 생성해서 `typecheck` / `lint` / `test` / `build` 후, 서버를 띄워 `/health` smoke test, 서버 Docker 이미지를 빌드·실행해서 `/health` 확인
+2. **scaffold**: `csr`, `server`, `ssr` 템플릿으로 실제 앱을 생성해서 `typecheck` / `lint` / `test` / `build` 후, 서버를 띄워 `/health` smoke test, SSR 페이지가 API 상태를 서버에서 렌더링하는지 확인, 서버 Docker 이미지를 빌드·실행해서 `/health` 확인
 
 ## 📝 TODO
 
@@ -195,4 +226,3 @@ src/
   - 지금은 프론트엔드 / 백엔드를 한 모노레포에 두고 있는데, 응집도가 떨어지는 구조일 수 있다.
   - `Root(공용 패키지, 스크립트) ─┬─ Client monorepo └─ Server monorepo` 형태가 맞지 않나 싶지만, 아직 프로젝트가 많지 않아서 현재 구조를 유지한다.
   - 프로젝트가 많아져 관리가 복잡해지면 그때 나눈다.
-- SSR 템플릿 (지금은 Next.js 안내만 출력)

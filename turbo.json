@@ -3,8 +3,8 @@
   "pipeline": {
     "build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**"],
-      "env": ["API_HOST", "COMMIT_HASH", "NODE_ENV"],
+      "outputs": ["dist/**", ".next/**", "!.next/cache/**"],
+      "env": ["API_HOST", "API_URL", "COMMIT_HASH", "NODE_ENV"],
       "dotEnv": [".env"]
     },
     "start": {

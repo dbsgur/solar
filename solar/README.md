@@ -41,9 +41,12 @@ yarn solar --help
 - dotenv, http-graceful-shutdown
 - ts-node-dev (dev), tsc (build)
 
-### SSR
+### SSR (`template/ssr`)
 
-Next.js 를 쓰자. 😁 (`create-next-app` 안내만 출력)
+- Next.js 16 (App Router) + React 19, `output: 'standalone'`
+- 서버 컴포넌트에서 API 서버 호출 (`src/lib/api.ts`: `{ data }` 언랩, 타임아웃, 에러를 throw 하지 않고 값으로)
+- `API_URL` 은 서버 전용 env (브라우저 번들에 안 들어감)
+- ESLint 8 + `eslint-config-next` (다른 템플릿과 같은 lint-staged 로 동작), node:test
 
 ## 개발
 

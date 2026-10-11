@@ -218,8 +218,16 @@ describe('PackageBuilder', () => {
     assert.equal(await exists(path.join(appsRoot, 'broken')), false);
   });
 
-  it('build() ignores SSR without creating anything', async () => {
+  it('build() creates SSR apps from template/ssr', async () => {
+    await write(path.join(templateRoot, 'ssr/package.json'), '{"name":"1name1"}');
+    await write(path.join(templateRoot, 'ssr/.env.example'), 'PORT=3000\nAPI_URL=x\n');
+    // 다른 Next.js 앱이 PORT 없이 3000(next 기본값)을 쓰고 있다.
+    await write(path.join(appsRoot, 'old-next/package.json'), '{"dependencies":{"next":"^16"}}');
     await builder().build({ name: 'next-app', version: '1.0.0', renderType: 'SSR' });
-    assert.deepEqual(await fs.readdir(appsRoot), []);
+    const pkg = JSON.parse(
+      await fs.readFile(path.join(appsRoot, 'next-app/package.json'), 'utf-8'),
+    );
+    assert.equal(pkg.name, 'next-app');
+    assert.match(await fs.readFile(path.join(appsRoot, 'next-app/.env'), 'utf-8'), /^PORT=3001$/m);
   });
 });

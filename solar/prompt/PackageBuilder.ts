@@ -7,7 +7,7 @@ import fsExtra from 'fs-extra';
 import { Answers } from '../types/Prompt';
 import { ProgressBar } from './ProgressBar';
 
-type TemplateName = 'csr' | 'server';
+type TemplateName = 'csr' | 'server' | 'ssr';
 
 export interface CreatedApp {
   /** 생성된 앱 폴더 */
@@ -17,7 +17,7 @@ export interface CreatedApp {
 }
 
 // NOTE: 템플릿별 기본 포트. 이미 다른 앱이 쓰고 있으면 1씩 올린다.
-const DEFAULT_PORTS: Record<TemplateName, number> = { csr: 3000, server: 4000 };
+const DEFAULT_PORTS: Record<TemplateName, number> = { csr: 3000, server: 4000, ssr: 3000 };
 const PORT_LINE = /^PORT=(\d+)[ \t]*$/m;
 // NOTE: 우리가 직접 만드는 서명 키만 채운다. (OAUTH_CLIENT_SECRET 처럼 외부에서 발급받는 값은 비워둔다)
 const GENERATED_SECRETS = ['AUTH_SECRET'];
@@ -94,6 +94,7 @@ async function appPort(dir: string): Promise<number | undefined> {
     >;
     const deps = { ...dependencies, ...devDependencies };
     if (deps['webpack-dev-server']) return DEFAULT_PORTS.csr;
+    if (deps.next) return DEFAULT_PORTS.ssr;
     if (deps.koa) return DEFAULT_PORTS.server;
   } catch {
     // package.json 이 깨져 있으면 포트를 알 수 없다.
@@ -142,12 +143,8 @@ export class PackageBuilder {
         created = await this.create('server', answers);
         break;
       case 'SSR':
-        if (this.silent) return;
-        console.log(
-          colors.yellow("\nSSR은 Next.js를 쓰세요. I don't make it better than NEXT.JS. 😁"),
-        );
-        console.log(colors.gray('  yarn dlx create-next-app apps/' + name));
-        return;
+        created = await this.create('ssr', answers);
+        break;
       default:
         throw new Error(`알 수 없는 renderType: ${renderType}`);
     }
@@ -260,6 +257,10 @@ export class PackageBuilder {
     if (port) console.log(colors.cyan(`   apps/${name}/.env 를 만들고 PORT=${port} 를 할당했습니다.`));
     console.log(colors.cyan('/********************************************/\n'));
     // NOTE: PORT 만 자동으로 정하므로, 프론트/서버를 서로 연결하는 값은 직접 맞춰야 한다.
+    if (renderType === 'SSR')
+      console.log(
+        colors.yellow(`  ※ 호출할 API 서버 주소는 apps/${name}/.env 의 API_URL 에서 바꾸세요.\n`),
+      );
     if (renderType === 'CSR') console.log(colors.yellow(`  ※ 호출할 API 서버 주소는 apps/${name}/.env 의 API_HOST 에서 바꾸세요.\n`));
     if (renderType === 'SERVER') console.log(colors.yellow(`  ※ 프론트 주소는 apps/${name}/.env 의 CORS_ORIGIN 에 넣으세요. (비우면 개발 환경에서는 모두 허용)\n`));
     console.log('  다음 단계:');
