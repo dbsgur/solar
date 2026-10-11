@@ -43,10 +43,11 @@ yarn solar --help
 
 ### SSR (`template/ssr`)
 
-- Next.js 16 (App Router) + React 19, `output: 'standalone'`
+- Next.js 16 (App Router) + React 19 (`output: 'standalone'` 은 배포 방식에 따라 선택)
 - 서버 컴포넌트에서 API 서버 호출 (`src/lib/api.ts`: `{ data }` 언랩, 타임아웃, 에러를 throw 하지 않고 값으로)
 - `API_URL` 은 서버 전용 env (브라우저 번들에 안 들어감)
-- ESLint 8 + `eslint-config-next` (다른 템플릿과 같은 lint-staged 로 동작), node:test
+- ESLint 8 + `eslint-config-next@15` (다른 템플릿과 같은 lint-staged 로 동작), node:test
+  - `eslint-config-next@16` 은 ESLint 9 (flat config) 전용이라 레포 전체가 ESLint 9 로 올라가기 전까지 15 를 쓴다
 
 ## 개발
 

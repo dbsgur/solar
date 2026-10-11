@@ -3,9 +3,14 @@ import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
-  // NOTE: Docker 등에서 node_modules 없이 실행할 수 있는 최소 번들(.next/standalone)을 만든다.
-  output: 'standalone',
-  // NOTE: 모노레포 루트 기준으로 의존성을 추적해야 standalone 에 hoist 된 패키지가 포함된다.
+  // NOTE: next dev 가 앱 폴더에 AGENTS.md 를 자동 생성하지 않게 한다.
+  agentRules: false,
+  experimental: {
+    agentUpgrade: false,
+  },
+  // NOTE: Docker 등에서 node_modules 없이 배포하려면 output: 'standalone' 을 켠다. (README 배포 참고)
+  //       켜면 `next start` 는 지원되지 않으므로 .next/standalone/.../server.js 로 실행해야 한다.
+  // NOTE: 모노레포 루트 기준으로 의존성을 추적해야 hoist 된 패키지를 찾는다. (standalone 포함)
   outputFileTracingRoot: path.join(__dirname, '../../'),
   turbopack: {
     root: path.join(__dirname, '../../'),

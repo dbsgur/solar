@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
-import { apiGet } from '@/lib/api';
+import { apiGet, isHealth } from '@/lib/api';
 
 const respond =
   (status: number, body: unknown, calls: string[] = []): typeof fetch =>
@@ -40,6 +40,32 @@ describe('apiGet', () => {
       throw new TypeError('fetch failed');
     };
     assert.deepEqual(await apiGet('/x', { fetcher: down }), { ok: false, error: 'fetch failed' });
+  });
+
+  it('joins API_URL with a trailing slash without doubling it', async () => {
+    process.env.API_URL = 'http://api.test/';
+    const calls: string[] = [];
+    await apiGet('/health', { fetcher: respond(200, { data: {} }, calls) });
+    assert.deepEqual(calls, ['http://api.test/health']);
+  });
+
+  it('rejects a response of the wrong shape when validate is given', async () => {
+    for (const data of [null, {}, { status: 'ok' }, { status: 'ok', uptime: '1' }]) {
+      assert.deepEqual(
+        await apiGet('/health', { fetcher: respond(200, { data }), validate: isHealth }),
+        {
+          ok: false,
+          error: 'unexpected response shape',
+        },
+      );
+    }
+    assert.deepEqual(
+      await apiGet('/health', {
+        fetcher: respond(200, { data: { status: 'ok', uptime: 1 } }),
+        validate: isHealth,
+      }),
+      { ok: true, data: { status: 'ok', uptime: 1 } },
+    );
   });
 
   it('times out instead of hanging the page render', async () => {

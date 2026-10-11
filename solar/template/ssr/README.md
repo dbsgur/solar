@@ -14,7 +14,7 @@ yarn install
 
 ```shell
 yarn workspace 1name1 start:dev   # next dev (http://localhost:$PORT)
-yarn workspace 1name1 build       # next build (output: standalone)
+yarn workspace 1name1 build       # next build
 yarn workspace 1name1 start       # next start
 yarn workspace 1name1 typecheck
 yarn workspace 1name1 lint
@@ -44,15 +44,23 @@ src/
 | `API_URL` | `http://localhost:4000` | 서버에서만 쓰는 API 주소 (브라우저 번들에 포함되지 않음) |
 | `PORT`    | `3000`                  | `next dev` / `next start` 포트                           |
 
+env 파일 우선순위는 Next.js 규칙을 따릅니다: `.env.$(NODE_ENV).local` > `.env.local` > `.env.$(NODE_ENV)` > `.env`. 셸에서 준 값이 가장 우선입니다.
+`API_URL` 과 에러 내용은 개발 모드에서만 화면에 표시됩니다. (production 에서는 내부 주소를 HTML 에 노출하지 않음)
+
 브라우저 코드에서 필요한 값은 `NEXT_PUBLIC_` 접두사를 붙여야 하고, 빌드 시점에 번들에 들어갑니다. 비밀값은 넣지 마세요.
 
 ## 📦 배포
 
-`next.config.ts` 의 `output: 'standalone'` 으로 `.next/standalone` 에 node_modules 없이 실행 가능한 서버가 만들어집니다.
+기본은 `yarn workspace 1name1 build && yarn workspace 1name1 start` (node_modules 필요).
+
+Docker 등에서 node_modules 없이 배포하려면 `next.config.ts` 에 `output: 'standalone'` 을 켭니다. 이 경우 `next start` 대신:
 
 ```shell
 yarn workspace 1name1 build
-node apps/1name1/.next/standalone/apps/1name1/server.js
+cp -R apps/1name1/.next/static apps/1name1/.next/standalone/apps/1name1/.next/static
+cp -R apps/1name1/public apps/1name1/.next/standalone/apps/1name1/public  # public 이 있으면
+PORT=3000 HOSTNAME=0.0.0.0 API_URL=http://api:4000 node apps/1name1/.next/standalone/apps/1name1/server.js
 ```
 
-`.next/static`, `public` 은 standalone 에 자동으로 복사되지 않으니 같이 복사하거나 CDN 에 올리세요.
+- standalone 서버는 `.env` 의 `PORT` 를 읽지 않으므로 `PORT` / `HOSTNAME` 을 직접 넘긴다.
+- `next build` 가 `.env*` 를 standalone 폴더로 복사하므로, 이미지에 개발용 값이 들어가지 않게 배포 환경 변수로 덮어쓰거나 복사 후 지울 것.
