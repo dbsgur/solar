@@ -54,8 +54,8 @@ SERVER 템플릿의 `/auth/signup`, `/auth/login`, `/auth/me` 와 연결되어 �
 
 ## ⚙️ Env
 
-| 이름          | 기본값                  | 설명                                                                 |
-| ------------- | ----------------------- | -------------------------------------------------------------------- |
-| `API_HOST`    | `http://localhost:4000` | API 서버 주소 (`__API_HOST__`로 주입)                                |
-| `COMMIT_HASH` | `local`                 | `__COMMIT_HASH__` 상수 (헤더 전송은 기본 꺼짐 — CORS preflight 방지) |
-| `PORT`        | `3000`                  | dev server 포트                                                      |
+| 이름          | 기본값                  | 설명                                                                   |
+| ------------- | ----------------------- | ---------------------------------------------------------------------- |
+| `API_HOST`    | `http://localhost:4000` | API 서버 주소 (`__API_HOST__`로 주입). 빈 값이면 같은 origin 으로 요청 |
+| `COMMIT_HASH` | `local`                 | `__COMMIT_HASH__` 상수 (헤더 전송은 기본 꺼짐 — CORS preflight 방지)   |
+| `PORT`        | `3000`                  | dev server 포트                                                        |

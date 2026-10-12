@@ -5,7 +5,7 @@
   "license": "MIT",
   "scripts": {
     "start": "webpack serve --open --mode development",
-    "start:dev": "webpack serve --mode development",
+    "start:dev": "webpack serve --mode development --host 0.0.0.0",
     "build": "webpack --mode production",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src test --ext .ts,.tsx",
@@ -17,7 +17,7 @@
     "@mui/icons-material": "^5.15.12",
     "@mui/material": "^5.15.11",
     "@tanstack/react-query": "^5.29.0",
-    "axios": "^1.6.7",
+    "axios": "^1.22.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "react-router-dom": "^6.22.1"

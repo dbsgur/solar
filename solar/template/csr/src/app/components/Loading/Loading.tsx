@@ -10,7 +10,7 @@ function Loading({ fullScreen = true }: { fullScreen?: boolean }) {
       aria-busy="true"
       aria-live="polite"
     >
-      <CircularProgress />
+      <CircularProgress aria-label="로딩 중" />
     </Stack>
   );
 }

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import { AxiosAdapter, AxiosError, InternalAxiosRequestConfig } from 'axios';
 import { authToken } from '~libs/auth';
 import { httpClient } from '~libs/http-client';
+import { queryClient } from '~libs/react-query';
 
 /** localStorage + window 이벤트의 최소 구현 */
 class MemoryStorage {
@@ -136,6 +137,46 @@ describe('authToken', () => {
     await httpClient.raw({ url: 'https://evil.example/steal', adapter });
     await httpClient.raw({ url: '//evil.example/steal', adapter });
     assert.deepEqual(seen, ['Bearer secret-token', 'Bearer secret-token', undefined, undefined]);
+  });
+
+  it('does not trust a per-request baseURL or browser-normalized paths', async () => {
+    authToken.init();
+    authToken.set('secret-token');
+    const { adapter, seen } = respond(200);
+    await httpClient.raw({ baseURL: 'https://other.example', url: '/x', adapter });
+    await httpClient.raw({
+      baseURL: 'https://other.example',
+      url: 'https://other.example/x',
+      adapter,
+    });
+    await httpClient.raw({ baseURL: '', url: '/\\evil.example/x', adapter });
+    await httpClient.raw({ baseURL: '', url: ' //evil.example/x', adapter });
+    assert.deepEqual(seen, [undefined, undefined, undefined, undefined]);
+  });
+
+  it('keeps the UI token and the sent token in sync even if storage changes without an event', async () => {
+    authToken.init();
+    authToken.set('token-a');
+    local.setItem('auth.token', 'token-b'); // 같은 탭에서 storage.clearAll() 등 (storage 이벤트 없음)
+    const { adapter, seen } = respond(200);
+    await httpClient.get('/me', { adapter });
+    assert.equal(authToken.get(), 'token-a');
+    assert.equal(seen[0], 'Bearer token-a');
+  });
+
+  it("drops the previous user's cached queries whenever the token changes", () => {
+    authToken.init();
+    queryClient.setQueryData(['diaries'], ['user-a diary']);
+    queryClient.setQueryData(['auth', 'me', 'token-b'], { email: 'b' });
+    authToken.set('token-b');
+    assert.equal(queryClient.getQueryData(['diaries']), undefined);
+    assert.deepEqual(queryClient.getQueryData(['auth', 'me', 'token-b']), { email: 'b' });
+    queryClient.setQueryData(['diaries'], ['user-b diary']);
+    // 401 자동 로그아웃 / 다른 탭 로그아웃도 같은 경로
+    local.removeItem('auth.token');
+    storageListeners.forEach((listener) => listener({ key: 'auth.token' }));
+    assert.equal(queryClient.getQueryData(['diaries']), undefined);
+    assert.equal(queryClient.getQueryData(['auth', 'me', 'token-b']), undefined);
   });
 
   it('keeps the token in memory when localStorage is unavailable', () => {

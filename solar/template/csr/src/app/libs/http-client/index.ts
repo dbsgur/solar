@@ -5,11 +5,17 @@ interface ApiResponse<T> {
   data: T;
 }
 
-/** 상대 경로이거나 baseURL 과 같은 origin 이면 API 요청이다. */
-const isApiRequest = (url = '', baseURL = '') => {
-  if (!/^[a-z][a-z\d+\-.]*:\/\//i.test(url) && !url.startsWith('//')) return true;
+/** 브라우저가 실제로 해석하는 기준 주소 (테스트 등 location 이 없는 환경에선 임의의 값) */
+const pageUrl = () => globalThis.location?.href ?? 'http://localhost/';
+
+/**
+ * 최종 요청 URL 이 API 서버(__API_HOST__)와 같은 origin 인지.
+ * NOTE: 요청별 baseURL 은 기준으로 쓰지 않는다. (raw({ baseURL: 외부 }) 에 토큰이 새지 않게)
+ *       `/\evil.com`, ` //evil.com` 처럼 브라우저가 다른 host 로 해석하는 경로도 URL 로 해석해서 비교한다.
+ */
+const isApiRequest = (fullUrl: string) => {
   try {
-    return new URL(url, baseURL || undefined).origin === new URL(baseURL).origin;
+    return new URL(fullUrl, pageUrl()).origin === new URL(__API_HOST__, pageUrl()).origin;
   } catch {
     return false;
   }
@@ -32,7 +38,7 @@ class HttpClient {
 
     this.httpInstance.interceptors.request.use((config) => {
       // NOTE: 토큰은 API 서버(__API_HOST__)로 가는 요청에만 싣는다. 외부 URL 로 새지 않게.
-      if (this.authorization && isApiRequest(config.url, config.baseURL)) {
+      if (this.authorization && isApiRequest(this.httpInstance.getUri(config))) {
         config.headers.Authorization = this.authorization;
       }
       // NOTE: 커스텀 헤더(x-commit-hash 등)는 모든 cross-origin GET 에 CORS preflight 를 유발한다.

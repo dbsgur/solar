@@ -7,7 +7,6 @@ export const queryKeys = {
   health: ['health'] as const,
   /** NOTE: 토큰별로 캐시한다. 다른 탭에서 계정을 바꾸거나 401 로 로그아웃돼도 이전 유저가 보이지 않게. */
   me: (token: string | null) => ['auth', 'me', token] as const,
-  meAll: ['auth', 'me'] as const,
 };
 
 export const useHealth = () =>
@@ -43,11 +42,5 @@ export const useLogin = () =>
 export const useSignup = () =>
   useMutation({ mutationFn: authRepository.signup, onSuccess: useOnAuthenticated() });
 
-export const useLogout = () => {
-  const queryClient = useQueryClient();
-  return () => {
-    authToken.set(null);
-    // NOTE: 다른 유저 정보가 캐시에 남지 않도록 지운다.
-    queryClient.removeQueries({ queryKey: queryKeys.meAll });
-  };
-};
+// NOTE: 이전 유저의 캐시는 토큰이 바뀔 때 ~libs/react-query 가 지운다.
+export const useLogout = () => () => authToken.set(null);
