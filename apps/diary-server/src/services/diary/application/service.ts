@@ -34,6 +34,12 @@ export class DiaryService {
                 this.openAIClient.createImage(diary.original),
             ),
         );
+        // NOTE: 일부만 실패하면 응답은 성공이므로, 실패 원인을 로그로라도 남긴다.
+        results.forEach((result) => {
+            if (result.status === 'rejected') {
+                console.warn('[diary] image generation failed', result.reason);
+            }
+        });
         const urls = results.flatMap((result) =>
             result.status === 'fulfilled' && result.value ? [result.value] : [],
         );

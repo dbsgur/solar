@@ -6,7 +6,7 @@ import KoaRatelimit from 'koa-ratelimit';
 import { config } from './config';
 import {
     HttpError,
-    errorHandlerMiddleware,
+    errorHandler,
     requestLoggerMiddleware,
     uuidMiddleware,
 } from './middlewares';
@@ -15,10 +15,12 @@ import { healthRouter, router } from './routes';
 export interface CreateAppOptions {
     /** 테스트 등에서 config 값을 덮어쓸 때 사용 */
     rateLimitPerMinute?: number;
+    isProduction?: boolean;
 }
 
 export const createApp = ({
     rateLimitPerMinute = config.rateLimitPerMinute,
+    isProduction = config.isProduction,
 }: CreateAppOptions = {}) => {
     const app = new Koa();
     // NOTE: 리버스 프록시(nginx 등) 뒤라면 TRUST_PROXY=<프록시 개수> 로 설정한다.
@@ -28,18 +30,25 @@ export const createApp = ({
 
     app.use(uuidMiddleware);
     app.use(requestLoggerMiddleware);
-    app.use(errorHandlerMiddleware);
+    app.use(errorHandler({ isProduction }));
     app.use(
         cors({
             origin: (ctx) => {
                 const origin = ctx.get('Origin');
                 // NOTE: CORS_ORIGIN 미설정 시 개발 환경에서만 모든 origin 허용
                 if (config.corsOrigins.length === 0) {
-                    return config.isProduction ? '' : origin || '*';
+                    return isProduction ? '' : origin || '*';
                 }
                 return config.corsOrigins.includes(origin) ? origin : '';
             },
-            exposeHeaders: ['X-Request-Id'],
+            // NOTE: 브라우저 코드가 429 의 대기 시간 / 남은 횟수를 읽을 수 있게 노출한다.
+            exposeHeaders: [
+                'X-Request-Id',
+                'Retry-After',
+                'Rate-Limit-Remaining',
+                'Rate-Limit-Reset',
+                'Rate-Limit-Total',
+            ],
         }),
     );
     // NOTE: 헬스체크(LB / k8s probe)는 rate limit 대상에서 제외한다.
@@ -74,9 +83,13 @@ export const createApp = ({
             formLimit: '1mb',
             textLimit: '1mb',
             // NOTE: 깨진 JSON 등 파싱 실패는 클라이언트 잘못이므로 400 으로 응답한다.
+            //       body 가 너무 크면(413), 지원하지 않는 인코딩(415) 처럼 파서가 준 4xx 는 그대로 쓴다.
             onError: (error) => {
+                const { status } = error as { status?: unknown };
                 throw new HttpError(
-                    400,
+                    typeof status === 'number' && status >= 400 && status < 500
+                        ? status
+                        : 400,
                     `Invalid request body: ${error.message}`,
                 );
             },

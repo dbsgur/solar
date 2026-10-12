@@ -15,6 +15,19 @@ describe('config', () => {
         assert.equal(config.commitHash, 'local');
     });
 
+    it('is production unless NODE_ENV is development / test', () => {
+        const secret = { AUTH_SECRET: 'x'.repeat(32) };
+        assert.equal(loadConfig(secret).isProduction, true);
+        assert.equal(
+            loadConfig({ ...secret, NODE_ENV: 'staging' }).isProduction,
+            true,
+        );
+        assert.equal(
+            loadConfig({ NODE_ENV: 'development' }).isProduction,
+            false,
+        );
+    });
+
     it('treats blank values as unset', () => {
         assert.equal(
             loadConfig({ NODE_ENV: 'test', PORT: '  ', TRUST_PROXY: '' }).port,

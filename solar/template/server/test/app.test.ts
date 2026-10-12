@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import { Server } from 'node:http';
 import { AddressInfo } from 'node:net';
 import { after, before, beforeEach, describe, it } from 'node:test';
+import Koa from 'koa';
 import { Container } from 'typedi';
 import { createApp } from '../src/app';
+import { HttpError, errorHandler } from '../src/middlewares';
 
 /**
  * 외부 의존성 없이 node:test + fetch 로 실제 HTTP 요청을 보내는 통합 테스트.
@@ -84,6 +86,38 @@ describe('error format', () => {
         );
     });
 
+    it('a too large body is 413, not 400', async () => {
+        const res = await postJson(
+            '/examples',
+            JSON.stringify({ title: 'x'.repeat(1_100_000) }),
+        );
+        assert.equal(res.status, 413);
+        assert.equal((await json(res)).error?.status, 413);
+    });
+
+    it('an unknown HTTP method is a JSON 501 with its message, not a logged 500', async () => {
+        const logged: unknown[] = [];
+        const original = console.error;
+        console.error = (...args: unknown[]) => logged.push(args);
+        try {
+            const res = await request('/examples', { method: 'PROPFIND' });
+            assert.equal(res.status, 501);
+            assert.equal((await json(res)).error?.message, 'Not Implemented');
+        } finally {
+            console.error = original;
+        }
+        assert.equal(logged.length, 0);
+    });
+
+    it('lets the browser read rate limit headers (CORS expose)', async () => {
+        const res = await request('/examples', {
+            headers: { Origin: 'http://localhost:3000' },
+        });
+        const exposed = res.headers.get('access-control-expose-headers') ?? '';
+        assert.match(exposed, /Retry-After/);
+        assert.match(exposed, /Rate-Limit-Remaining/);
+    });
+
     it('echoes a safe X-Request-Id and replaces an unsafe one', async () => {
         const safe = await request('/ping', {
             headers: { 'X-Request-Id': 'abc-123' },
@@ -129,5 +163,75 @@ describe('rate limit', () => {
         const limited = statuses.find((r) => r.status === 429);
         assert.ok(limited, 'expected a 429');
         assert.equal((await json(limited)).error?.status, 429);
+    });
+});
+
+describe('production mode', () => {
+    /** errorHandler 만 붙인 작은 앱에서 에러를 던져 본다. */
+    const serve = async (thrown: unknown) => {
+        const app = new Koa();
+        app.silent = true;
+        app.on('error', () => {});
+        app.use(errorHandler({ isProduction: true }));
+        app.use(() => {
+            throw thrown;
+        });
+        const srv = app.listen(0);
+        await new Promise((resolve) => {
+            srv.once('listening', resolve);
+        });
+        const { port } = srv.address() as AddressInfo;
+        try {
+            const res = await fetch(`http://127.0.0.1:${port}/`);
+            return { status: res.status, body: await json(res) };
+        } finally {
+            srv.close();
+        }
+    };
+
+    it('hides unexpected 5xx messages', async () => {
+        const res = await serve(new Error('db password=hunter2'));
+        assert.equal(res.status, 500);
+        assert.equal(res.body.error?.message, 'Internal Server Error');
+    });
+
+    it('hides upstream SDK errors and maps them to 502', async () => {
+        const upstream = Object.assign(
+            new Error('401 Incorrect API key sk-abc'),
+            {
+                status: 401,
+            },
+        );
+        const res = await serve(upstream);
+        assert.equal(res.status, 502);
+        assert.equal(res.body.error?.message, 'Internal Server Error');
+    });
+
+    it('shows 4xx messages and deliberately exposed 5xx messages', async () => {
+        assert.equal(
+            (await serve(new HttpError(400, 'bad input'))).body.error?.message,
+            'bad input',
+        );
+        assert.equal(
+            (await serve(new HttpError(503, 'not configured', true))).body.error
+                ?.message,
+            'not configured',
+        );
+    });
+
+    it('blocks cross-origin requests when CORS_ORIGIN is not set', async () => {
+        const app = createApp({ isProduction: true }).listen(0);
+        await new Promise((resolve) => {
+            app.once('listening', resolve);
+        });
+        const { port } = app.address() as AddressInfo;
+        try {
+            const res = await fetch(`http://127.0.0.1:${port}/ping`, {
+                headers: { Origin: 'https://evil.example' },
+            });
+            assert.equal(res.headers.get('access-control-allow-origin'), null);
+        } finally {
+            app.close();
+        }
     });
 });

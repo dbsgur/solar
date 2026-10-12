@@ -1,12 +1,15 @@
 import dotenv from 'dotenv';
 import { DEV_SECRET, Env, int, list, packageVersion, secret, str } from './env';
 
-dotenv.config();
+// NOTE: 테스트는 개발자의 .env (RATE_LIMIT_PER_MINUTE 등)에 영향받지 않게 읽지 않는다.
+if (process.env.NODE_ENV !== 'test') dotenv.config();
 
 /** 환경 변수 -> 타입 있는 설정. 형식이 틀린 값이 있으면 EnvError 를 던진다. */
 export function loadConfig(env: Env = process.env) {
-    const nodeEnv = str(env, 'NODE_ENV', 'development');
-    const isProduction = nodeEnv === 'production';
+    // NOTE: NODE_ENV 가 없거나 모르는 값(staging 등)이면 production 처럼 안전하게 동작한다.
+    //       (에러 메시지 숨김, CORS_ORIGIN 미설정 시 cross-origin 차단)
+    const nodeEnv = str(env, 'NODE_ENV', 'production');
+    const isProduction = !['development', 'test'].includes(nodeEnv);
     const authSecret = secret(env, 'AUTH_SECRET', {
         // NOTE: NODE_ENV 가 비어 있으면 개발용 키를 허용하지 않는다.
         allowDevDefault: ['development', 'test'].includes(
