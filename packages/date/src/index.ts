@@ -28,7 +28,8 @@ const DAYS: Exclude<DayOfWeek, 'AnyDay'>[] = [
   'Friday',
   'Saturday',
 ];
-const CALENDAR_DATE = /^(\d{4})-(\d{2})-(\d{2})/;
+// NOTE: 날짜만 있거나 날짜 뒤에 T 로 시간이 붙은 값만 받는다. ('2024-01-150', '2024-01-15garbage' 거부)
+const CALENDAR_DATE = /^(\d{4})-(\d{2})-(\d{2})(?=$|T)/;
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -48,6 +49,12 @@ function cal(date: CalendarDate): Dayjs {
 }
 
 const toCalendarDate = (d: Dayjs): CalendarDate => d.format('YYYY-MM-DD');
+
+/** 날짜 연산의 개수는 정수만 받는다. (NaN / Infinity 면 'Invalid Date' 문자열이 나오고, 1.5 는 단위마다 다르게 반올림됨) */
+function integer(count: number, name = 'count'): number {
+  if (!Number.isInteger(count)) throw new RangeError(`${name} must be an integer: ${count}`);
+  return count;
+}
 
 /** 해당 instant 에서 timezone 의 UTC offset(ms). Intl 기반이라 DST 를 정확히 반영한다. */
 function tzOffset(instant: number, timeZone: string): number {
@@ -73,13 +80,22 @@ function tzOffset(instant: number, timeZone: string): number {
   return asUTC - Math.floor(instant / 1000) * 1000;
 }
 
-/** timezone 기준 해당 날짜 00:00 의 instant(ms) */
+/**
+ * timezone 기준 해당 날짜가 시작되는 instant(ms).
+ * - 보통은 00:00
+ * - 자정에 시계가 뒤로 가서 00:00 이 두 번 있으면 첫 번째 (Asia/Amman 등)
+ * - 자정에 시계가 앞으로 가서 00:00 이 없으면 전환 시각 = 01:00 (America/Santiago, America/Havana 등)
+ */
 function zonedMidnight(date: CalendarDate, timeZone: string): number {
   const wallClock = cal(date).valueOf();
-  let instant = wallClock - tzOffset(wallClock, timeZone);
-  // NOTE: 첫 추정값이 DST 경계 반대편에 있을 수 있으므로 한 번 더 보정한다.
-  instant = wallClock - tzOffset(instant, timeZone);
-  return instant;
+  // NOTE: 전후 하루의 offset 으로 후보를 만든다. (DST 전환이 하루 안에 두 번 일어나지는 않음)
+  const candidates = [
+    ...new Set([tzOffset(wallClock - DAY_MS, timeZone), tzOffset(wallClock + DAY_MS, timeZone)]),
+  ]
+    .map((offset) => wallClock - offset)
+    .sort((a, b) => a - b);
+  const exact = candidates.find((instant) => instant + tzOffset(instant, timeZone) === wallClock);
+  return exact ?? candidates[candidates.length - 1];
 }
 
 /** timezone 을 주면 해당 지역의 오늘, 없으면 호스트 로컬 기준 오늘 */
@@ -103,11 +119,13 @@ export function nextCalendarDate(date: CalendarDate): CalendarDate {
 
 /** 월 덧셈. 말일은 넘치지 않고 해당 월의 마지막 날로 맞춰진다. (1/31 + 1개월 = 2/29) */
 export function addMonths(date: CalendarDate, count: number): CalendarDate {
-  return toCalendarDate(cal(date).add(count, 'month'));
+  return toCalendarDate(cal(date).add(integer(count), 'month'));
 }
 
 /** 같은 달의 dayOfMonth 일. 범위를 넘으면 1일 / 말일로 맞춘다. (2월에 31 -> 2월 말일) */
 export function setDate(calendarDate: CalendarDate, dayOfMonth: number): CalendarDate {
+  if (!Number.isFinite(dayOfMonth))
+    throw new RangeError(`dayOfMonth must be finite: ${dayOfMonth}`);
   const base = cal(calendarDate);
   const clamped = Math.min(Math.max(1, Math.trunc(dayOfMonth)), base.daysInMonth());
   return toCalendarDate(base.date(clamped));
@@ -166,7 +184,7 @@ export function differenceInMonths(dateLeft: CalendarDate, dateRight: CalendarDa
 }
 
 export function addDays(calendarDate: CalendarDate, count: number): CalendarDate {
-  return toCalendarDate(cal(calendarDate).add(count, 'day'));
+  return toCalendarDate(cal(calendarDate).add(integer(count), 'day'));
 }
 
 /** 달력상 일 차이 (정수). 시간 부분은 무시한다. */
@@ -179,7 +197,7 @@ export function add(
   count: number,
   unit: 'day' | 'week' | 'month' | 'year',
 ): CalendarDate {
-  return toCalendarDate(cal(date).add(count, unit));
+  return toCalendarDate(cal(date).add(integer(count), unit));
 }
 
 /**
@@ -189,6 +207,8 @@ export function add(
  */
 export function parse(date: string | number, timeZone?: string): CalendarDate {
   if (typeof date === 'string' && DATE_ONLY.test(date)) return toCalendarDate(cal(date));
+  // NOTE: dayjs 는 '2024-02-30T00:00' 을 3/1 로 넘겨버리므로 날짜 부분을 먼저 검증한다.
+  if (typeof date === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(date)) cal(date);
   const instant = dayjs(date);
   if (!instant.isValid()) throw new RangeError(`Invalid date: "${date}"`);
   return (timeZone ? instant.tz(timeZone) : instant).format('YYYY-MM-DD');

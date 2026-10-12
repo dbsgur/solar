@@ -1,7 +1,7 @@
 # ☀️ solar
 
 내 프로젝트용 **모노레포 템플릿 + 앱 생성기(scaffolder)**.
-`yarn solar` 한 번으로 React CSR 앱이나 Koa API 서버를 `apps/<name>` 에 만들고, 바로 workspace 로 붙여서 개발을 시작한다.
+`yarn solar` 한 번으로 React CSR 앱, Next.js SSR 앱, Koa API 서버를 `apps/<name>` 에 만들고, 바로 workspace 로 붙여서 개발을 시작한다.
 
 <p align="center">
   <img src="docs/images/cli.png" alt="yarn solar 실행 화면" width="640" />
@@ -14,9 +14,10 @@
 | 영역                  | 구성                                                                                           |
 | --------------------- | ---------------------------------------------------------------------------------------------- |
 | Monorepo              | Yarn 4 (berry, `node-modules` linker) workspaces + Turborepo                                   |
-| Scaffolder (`solar/`) | 대화형 / 비대화형 CLI → `solar/template/{csr,server}` 를 `apps/<name>` 로 복사                 |
+| Scaffolder (`solar/`) | 대화형 / 비대화형 CLI → `solar/template/{csr,server,ssr}` 를 `apps/<name>` 로 복사             |
 | CSR 템플릿            | React 18 · TypeScript · Webpack 5 · React Router 6 · TanStack Query 5 · MUI 5 (다크모드 자동)  |
 | SERVER 템플릿         | Koa · TypeScript · typedi · DDD 레이어 (application / domain / infrastructure)                 |
+| SSR 템플릿            | Next.js 16 (App Router) · React 19 · Server Components                                         |
 | 공용 패키지           | `@solar/date` (dayjs 래퍼), `@solar/utils`                                                     |
 | 품질                  | ESLint (airbnb + type-checked `no-floating-promises` 등) + Prettier · husky + lint-staged · CI |
 
@@ -40,15 +41,15 @@ yarn solar --name my-api --type server --version 0.1.0
 yarn solar --help
 ```
 
-| 옵션            | 설명                                                  |
-| --------------- | ----------------------------------------------------- |
-| `-n, --name`    | 앱 이름. `apps/<name>` 으로 생성 (소문자/숫자/`-._~`) |
-| `-t, --type`    | `csr` \| `server` \| `ssr` (Next.js App Router)       |
-| `-v, --version` | `package.json` version (기본 `1.0.0`)                 |
+| 옵션            | 설명                                                            |
+| --------------- | --------------------------------------------------------------- |
+| `-n, --name`    | 앱 이름. `apps/<name>` 으로 생성 (소문자/숫자, 그 사이의 `-._`) |
+| `-t, --type`    | `csr` \| `server` \| `ssr` (Next.js App Router)                 |
+| `-v, --version` | `package.json` version (기본 `1.0.0`)                           |
 
 - 이미 있는 폴더나 예약된 이름(`solar` 등)이면 덮어쓰지 않고 에러로 종료한다.
 - 생성 중 실패하면 만들다 만 폴더를 지운다.
-- `.env` 도 같이 만든다. `PORT` 는 `apps/*` 의 다른 앱(`.env` → `.env.example` → 코드 기본값 순으로 확인)과 겹치지 않게 자동 할당한다 (CSR 3000, 3001… / SERVER 4000, 4001…). `apps` 밖의 프로세스는 확인하지 않는다.
+- `.env` 도 같이 만든다. `PORT` 는 `apps/*` 의 다른 앱(`.env` → `.env.example` → 코드 기본값 순으로 확인)과 겹치지 않게 자동 할당한다 (CSR / SSR 3000, 3001… 을 함께 사용 / SERVER 4000, 4001…). `apps` 밖의 프로세스는 확인하지 않는다.
 - 프론트와 서버를 잇는 값(CSR `API_HOST`, SERVER `CORS_ORIGIN`)은 자동으로 맞추지 않으니 생성 후 `.env` 에서 직접 맞춘다.
 - 템플릿 안의 `1name1` / `1version1` placeholder 가 모든 텍스트 파일에서 치환된다.
 
@@ -178,7 +179,8 @@ scripts/next.cjs         # .env 를 먼저 읽고 next 실행 (PORT 가 .env 에
 
 - `API_URL` 은 서버에서만 읽으므로 브라우저 번들에 들어가지 않는다. 브라우저에서 필요한 값은 `NEXT_PUBLIC_` 접두사로 따로 만들 것
 - API 서버가 꺼져 있어도 페이지는 `offline` 으로 렌더링된다 (에러로 죽지 않음)
-- `output: 'standalone'` → `.next/standalone` 만으로 배포 가능
+- `API_URL`, API 에러 내용은 개발 모드에서만 화면에 표시 (production HTML 에 내부 주소 노출 안 함)
+- `output: 'standalone'` 을 켜면 node_modules 없이 배포 가능 (앱 README 의 배포 참고)
 - 다른 앱과 달리 Next.js 가 번들링하므로 `client-config.json` 을 쓰지 않는다
 
 ## 🧰 Root scripts
@@ -198,18 +200,18 @@ scripts/next.cjs         # .env 를 먼저 읽고 next 실행 (PORT 가 .env 에
 
 추가 의존성 없이 `node:test` + `ts-node` 로 돌린다.
 
-| 대상                 | 내용                                                                                                                       |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `solar`              | 인자 파싱 / 검증, `PackageBuilder` (temp 폴더에 생성 → placeholder 치환, 무시 파일, 덮어쓰기 방지, 롤백, `.env` PORT 할당) |
-| SERVER 템플릿        | `createApp().listen(0)` + `fetch` 통합 테스트 (health, JSON 404/405/429, 깨진 JSON 400, request-id, example CRUD)          |
-| SERVER 템플릿 config | 환경 변수 검증 (`TRUST_PROXY=true`, `PORT=abc` 등은 시작 시 에러)                                                          |
-| SERVER 템플릿 auth   | 가입 / 로그인 / `me`, 토큰 위조·만료, 미가입·비밀번호 틀림 동일 401, 로그인 rate limit, `AUTH_SECRET` 필수(production)     |
-| CSR 템플릿           | `httpClient` (`{ data }` 언랩, 서버 에러 메시지 → `Error.message`, Authorization), `storage` (차단된 환경에서도 안전)      |
-| CSR 템플릿 auth      | 토큰 저장소 (탭 간 동기화, 저장소 차단 시 메모리), 401 자동 로그아웃 (오래된 요청 무시), 다른 origin 에 토큰 안 보냄       |
-| SSR 템플릿           | `apiGet` (성공 / HTTP 에러 / 네트워크 에러 / timeout 을 throw 없이 결과로 반환)                                            |
-| `diary-server`       | 입력 검증, OpenAI 키 없을 때 503 (실제 OpenAI 호출 없음)                                                                   |
-| `@solar/date`        | 호스트 TZ 4종 × 대상 TZ 6종 × 2024년 전체 날짜로 `startOfDay` / `endOfDay` DST 검증 + 달력 연산                            |
-| `@solar/utils`       | `stripUndefined`, `conversionRate`, `isEqual`, `strippedUnchanged`                                                         |
+| 대상                 | 내용                                                                                                                                                               |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `solar`              | 인자 파싱 / 이름 검증, `PackageBuilder` (temp 폴더에 생성 → placeholder 치환, 무시 파일, 덮어쓰기 방지, 복사 후 실패 시 롤백, `.env` PORT 할당)                    |
+| SERVER 템플릿        | `createApp().listen(0)` + `fetch` 통합 테스트 (health, JSON 404/405/413/429/501, 깨진 JSON 400, request-id, example CRUD, production 에러 메시지 숨김 / CORS 차단) |
+| SERVER 템플릿 config | 환경 변수 검증 (`TRUST_PROXY=true`, `PORT=abc` 등은 시작 시 에러, `NODE_ENV` 없거나 모르는 값이면 production 취급)                                                 |
+| SERVER 템플릿 auth   | 가입 / 로그인 / `me`, 토큰 위조·만료, 미가입·비밀번호 틀림 동일 401, 로그인 rate limit, `AUTH_SECRET` 필수(production)                                             |
+| CSR 템플릿           | `httpClient` (`{ data }` 언랩, 서버 에러 메시지 → `Error.message`, Authorization), `storage` (차단된 환경에서도 안전)                                              |
+| CSR 템플릿 auth      | 토큰 저장소 (탭 간 동기화, 저장소 차단 시 메모리), 401 자동 로그아웃 (오래된 요청 무시), API origin 외에는 토큰 안 보냄, 토큰이 바뀌면 이전 유저 캐시 삭제         |
+| SSR 템플릿           | `apiGet` (성공 / HTTP 에러 / 네트워크 에러 / timeout / 응답 모양 오류를 throw 없이 결과로 반환, `API_URL` 끝 `/` 처리)                                             |
+| `diary-server`       | 입력 검증, OpenAI 키 없을 때 503, SDK 에러 → 502/504/422 변환, 이미지 일부 실패 (실제 OpenAI 호출 없음)                                                            |
+| `@solar/date`        | 호스트 TZ 4종 × 대상 TZ 6종 × 2024년 전체 날짜로 `startOfDay` / `endOfDay` DST 검증, 자정에 DST 가 바뀌는 지역(Santiago, Havana, Amman 등), 입력 검증 + 달력 연산  |
+| `@solar/utils`       | `stripUndefined`, `conversionRate`, `isEqual` (sparse 배열, `-0`, null prototype), `strippedUnchanged`                                                             |
 
 커밋 시 husky 가 `lint-staged` 를 실행한다 (`apps/**` 는 ESLint `--fix`, 나머지는 Prettier).
 

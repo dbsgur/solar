@@ -29,7 +29,7 @@ const DEFAULT_ROOTS = {
 };
 
 export interface PackageBuilderOptions {
-  /** template/{csr,server} 가 있는 폴더 (테스트에서 교체) */
+  /** template/{csr,server,ssr} 가 있는 폴더 (테스트에서 교체) */
   templateRoot?: string;
   /** 앱이 생성될 폴더 (테스트에서 temp 폴더로 교체) */
   appsRoot?: string;
@@ -48,8 +48,21 @@ const IGNORED = new Set([
   '.env.local',
 ]);
 
-// NOTE: 루트 workspace 이름과 겹치면 yarn install 이 깨진다.
-const RESERVED_NAMES = new Set(['solar', 'hyeok-solar', 'packages', 'apps']);
+// NOTE: 루트 workspace 이름과 겹치면 yarn install 이 깨진다. con / nul 등은 Windows 에서 폴더를 만들 수 없다.
+const RESERVED_NAMES = new Set([
+  'solar',
+  'hyeok-solar',
+  'packages',
+  'apps',
+  'con',
+  'prn',
+  'aux',
+  'nul',
+  ...Array.from({ length: 9 }, (_, i) => `com${i + 1}`),
+  ...Array.from({ length: 9 }, (_, i) => `lpt${i + 1}`),
+]);
+// NOTE: questions.ts 의 검증과 같은 규칙. create() 를 직접 호출해도 appsRoot 밖에 만들지 않도록 한 번 더 본다.
+const VALID_NAME = /^(?=.{1,214}$)[a-z0-9]+([._-][a-z0-9]+)*$/;
 
 // NOTE: 템플릿 파일 안의 placeholder. 텍스트 파일 전체에서 치환한다.
 const PLACEHOLDER_NAME = /1name1/g;
@@ -159,6 +172,11 @@ export class PackageBuilder {
     const src = path.join(this.templateRoot, template);
     const dest = path.join(this.appsRoot, name);
 
+    if (!VALID_NAME.test(name)) {
+      throw new Error(
+        `"${name}" 은(는) 앱 이름으로 쓸 수 없습니다. (소문자, 숫자와 그 사이의 - . _)`,
+      );
+    }
     if (RESERVED_NAMES.has(name)) {
       throw new Error(`"${name}" 은(는) 예약된 이름입니다. 다른 이름을 사용해주세요.`);
     }
@@ -170,6 +188,12 @@ export class PackageBuilder {
       if (!this.silent) this.progressBar.update(value);
     };
     progress(0);
+    // NOTE: 생성 도중 Ctrl-C 로 끊어도 반쯤 만든 폴더를 남기지 않는다. (다음 실행이 "이미 존재" 로 막힘)
+    const onInterrupt = () => {
+      fsExtra.removeSync(dest);
+      process.exit(130);
+    };
+    process.once('SIGINT', onInterrupt);
     try {
       await fsExtra.copy(src, dest, {
         overwrite: false,
@@ -179,13 +203,19 @@ export class PackageBuilder {
       progress(50);
 
       const files = (await listFiles(dest)).filter(isTextFile);
-      await Promise.all(
+      // NOTE: Promise.all 은 첫 실패에서 바로 reject 돼서, 아직 쓰고 있는 파일이 있는데 폴더를 지우게 된다. (ENOTEMPTY)
+      //       전부 끝난 뒤에 첫 에러를 던진다.
+      const results = await Promise.allSettled(
         files.map((file) =>
           this.replaceInFile(file, (data) =>
             data.replace(PLACEHOLDER_NAME, name).replace(PLACEHOLDER_VERSION, version),
           ),
         ),
       );
+      const failed = results.find(
+        (result): result is PromiseRejectedResult => result.status === 'rejected',
+      );
+      if (failed) throw failed.reason;
       const port = await this.writeEnv(dest, DEFAULT_PORTS[template], name);
       if (!this.silent) this.progressBar.done();
       return { path: dest, port };
@@ -193,6 +223,8 @@ export class PackageBuilder {
       // NOTE: 중간에 실패하면 반쯤 만들어진 폴더를 남기지 않는다.
       await fsExtra.remove(dest);
       throw error;
+    } finally {
+      process.off('SIGINT', onInterrupt);
     }
   }
 

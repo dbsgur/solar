@@ -12,5 +12,10 @@
     "typecheck": "tsc --noEmit",
     "test": "TS_NODE_TRANSPILE_ONLY=1 node --require ts-node/register --test test/*.test.ts",
     "lint": "yarn run -T prettier --check src test"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.0",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.9.3"
   }
 }

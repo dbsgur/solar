@@ -7,7 +7,8 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # NOTE: main / develop 은 연달아 머지돼도 커밋마다 결과가 남도록 취소하지 않는다.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
@@ -20,17 +21,18 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: yarn
+      - run: yarn install --immutable
+      # NOTE: 기본 위치(node_modules/.cache/turbo)는 yarn install 에 지워지므로 따로 둔다.
       - uses: actions/cache@v4
         with:
-          path: node_modules/.cache/turbo
+          path: .turbo/cache
           key: turbo-${{ runner.os }}-${{ github.sha }}
           restore-keys: turbo-${{ runner.os }}-
-      - run: yarn install --immutable
       - run: yarn check:drift
-      - run: yarn typecheck
-      - run: yarn lint
-      - run: yarn test
-      - run: yarn build
+      - run: yarn typecheck --cache-dir=.turbo/cache
+      - run: yarn lint --cache-dir=.turbo/cache
+      - run: yarn test --cache-dir=.turbo/cache
+      - run: yarn build --cache-dir=.turbo/cache
 
   scaffold:
     # NOTE: 템플릿이 실제로 동작하는 앱을 만들어내는지 검증한다.

@@ -212,10 +212,20 @@ describe('PackageBuilder', () => {
     await assert.rejects(builder().create('csr', { name: 'solar', version: '1.0.0' }), /예약된/);
   });
 
-  it('removes the half-created folder when something fails', async () => {
-    // server 템플릿이 없으므로 복사 단계에서 실패한다.
-    await assert.rejects(builder().create('server', { name: 'broken', version: '1.0.0' }));
+  it('removes the half-created folder when something fails after copying', async () => {
+    // NOTE: 깨진 심볼릭 링크는 복사는 되지만 placeholder 치환에서 읽다가 실패한다. (복사 "후" 실패)
+    await fs.symlink(path.join(root, 'missing-target'), path.join(templateRoot, 'csr/broken.json'));
+    await assert.rejects(builder().create('csr', { name: 'broken', version: '1.0.0' }), /ENOENT/);
     assert.equal(await exists(path.join(appsRoot, 'broken')), false);
+  });
+
+  it('rejects invalid names even when create() is called directly', async () => {
+    await assert.rejects(
+      builder().create('csr', { name: '../escaped', version: '1.0.0' }),
+      /쓸 수 없습니다/,
+    );
+    assert.equal(await exists(path.join(appsRoot, '../escaped')), false);
+    await assert.rejects(builder().create('csr', { name: 'con', version: '1.0.0' }), /예약된/);
   });
 
   it('build() creates SSR apps from template/ssr', async () => {
