@@ -63,8 +63,8 @@ module.exports = (_env, argv = {}) => {
     devServer: {
       compress: true,
       port: Number(process.env.PORT) || 3000,
-      // NOTE: 기본은 이 PC 에서만 접속 가능. 같은 네트워크의 기기에서 보려면 start:dev (--host 0.0.0.0)
-      host: 'localhost',
+      // NOTE: webpack-dev-server 기본값으로 같은 네트워크에서도 접속된다. (Host 헤더 검사는 켜져 있음)
+      //       이 PC 에서만 열려면 host: '127.0.0.1' 을 추가할 것.
       historyApiFallback: true,
     },
   };

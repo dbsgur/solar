@@ -1,11 +1,6 @@
 {
   "$schema": "https://turbo.build/schema.json",
-  "globalDependencies": [
-    "server-config.json",
-    "client-config.json",
-    ".prettierrc.js",
-    ".eslintrc.js"
-  ],
+  "globalDependencies": ["server-config.json", "client-config.json", ".prettierrc.js"],
   "pipeline": {
     "build": {
       "dependsOn": ["^build"],
@@ -28,8 +23,7 @@
       "dependsOn": ["^build"]
     },
     "test": {
-      "dependsOn": ["^build"],
-      "dotEnv": [".env"]
+      "dependsOn": ["^build"]
     }
   }
 }

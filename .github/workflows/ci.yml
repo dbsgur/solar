@@ -6,9 +6,10 @@ on:
   pull_request:
 
 concurrency:
-  group: ci-${{ github.ref }}
-  # NOTE: main / develop 은 연달아 머지돼도 커밋마다 결과가 남도록 취소하지 않는다.
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # NOTE: PR 은 새 커밋이 오면 이전 실행을 취소한다.
+  #       main / develop push 는 커밋마다 group 을 달리해서 연달아 머지돼도 각각 끝까지 돈다.
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: true
 
 jobs:
   check:

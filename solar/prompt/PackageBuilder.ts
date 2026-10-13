@@ -62,7 +62,7 @@ const RESERVED_NAMES = new Set([
   ...Array.from({ length: 9 }, (_, i) => `lpt${i + 1}`),
 ]);
 // NOTE: questions.ts 의 검증과 같은 규칙. create() 를 직접 호출해도 appsRoot 밖에 만들지 않도록 한 번 더 본다.
-const VALID_NAME = /^(?=.{1,214}$)[a-z0-9]+([._-][a-z0-9]+)*$/;
+const VALID_NAME = /^(?=.{1,214}$)[a-z0-9]+(([._]|-+)[a-z0-9]+)*$/;
 
 // NOTE: 템플릿 파일 안의 placeholder. 텍스트 파일 전체에서 치환한다.
 const PLACEHOLDER_NAME = /1name1/g;

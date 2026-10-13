@@ -28,8 +28,8 @@ const DAYS: Exclude<DayOfWeek, 'AnyDay'>[] = [
   'Friday',
   'Saturday',
 ];
-// NOTE: 날짜만 있거나 날짜 뒤에 T 로 시간이 붙은 값만 받는다. ('2024-01-150', '2024-01-15garbage' 거부)
-const CALENDAR_DATE = /^(\d{4})-(\d{2})-(\d{2})(?=$|T)/;
+// NOTE: 날짜만 있거나 날짜 뒤에 T / 공백으로 시간이 붙은 값만 받는다. ('2024-01-150', '2024-01-15garbage' 거부)
+const CALENDAR_DATE = /^(\d{4})-(\d{2})-(\d{2})(?=$|[T ])/;
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 const DAY_MS = 24 * 60 * 60 * 1000;
 

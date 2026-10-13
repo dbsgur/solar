@@ -2,7 +2,7 @@
 **/node_modules
 **/dist
 **/.next
-**/out
+apps/*/out
 **/.turbo
 **/next-env.d.ts
 **/coverage

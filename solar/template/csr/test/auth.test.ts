@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it } from 'node:test';
+import { QueryObserver } from '@tanstack/react-query';
 import { AxiosAdapter, AxiosError, InternalAxiosRequestConfig } from 'axios';
 import { authToken } from '~libs/auth';
 import { httpClient } from '~libs/http-client';
@@ -162,6 +163,29 @@ describe('authToken', () => {
     await httpClient.get('/me', { adapter });
     assert.equal(authToken.get(), 'token-a');
     assert.equal(seen[0], 'Bearer token-a');
+  });
+
+  it('refetches a query a screen is showing instead of leaving it detached', async () => {
+    authToken.init();
+    let user = 'a';
+    const observer = new QueryObserver(queryClient, {
+      queryKey: ['diaries'],
+      queryFn: async () => `${user}'s diaries`,
+      staleTime: Infinity,
+    });
+    const seen: unknown[] = [];
+    const unsubscribe = observer.subscribe((result) => seen.push(result.data));
+    await observer.refetch();
+    user = 'b';
+    authToken.set('token-b');
+    await new Promise((resolve) => {
+      setTimeout(resolve, 10);
+    });
+    // 화면(observer)이 실제로 새 유저 데이터를 받는다.
+    assert.equal(observer.getCurrentResult().data, "b's diaries");
+    assert.equal(seen.includes("b's diaries"), true);
+    unsubscribe();
+    queryClient.clear();
   });
 
   it("drops the previous user's cached queries whenever the token changes", () => {

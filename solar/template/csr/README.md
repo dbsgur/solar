@@ -13,8 +13,8 @@ yarn install
 ## 🚀 Scripts
 
 ```shell
-yarn workspace 1name1 start       # dev server (http://localhost:$PORT) + 브라우저 열기
-yarn workspace 1name1 start:dev   # dev server (0.0.0.0, 브라우저 X)
+yarn workspace 1name1 start       # dev server (http://localhost:$PORT, 같은 네트워크에서도 접속 가능) + 브라우저 열기
+yarn workspace 1name1 start:dev   # dev server (브라우저 X)
 yarn workspace 1name1 build       # production build -> dist/
 yarn workspace 1name1 typecheck
 yarn workspace 1name1 lint

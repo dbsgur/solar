@@ -174,7 +174,7 @@ src/
 │   ├── error.tsx        # 렌더링 에러 경계 (client component)
 │   └── api/ping/        # Route Handler 예시
 └── lib/api.ts           # 서버 전용 fetch (timeout, no-store, { ok, data } | { ok: false, error })
-scripts/next.cjs         # .env 를 먼저 읽고 next 실행 (PORT 가 .env 에서 적용되도록)
+scripts/next.cjs         # env 파일의 PORT 만 먼저 반영하고 next 실행 (나머지는 Next.js 가 읽음)
 ```
 
 - `API_URL` 은 서버에서만 읽으므로 브라우저 번들에 들어가지 않는다. 브라우저에서 필요한 값은 `NEXT_PUBLIC_` 접두사로 따로 만들 것

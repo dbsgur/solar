@@ -66,7 +66,10 @@ export class OpenAIClient {
         try {
             return await request(client);
         } catch (error) {
-            throw toHttpError(error);
+            const mapped = toHttpError(error);
+            // NOTE: 클라이언트용 메시지로 바꾸면 원래 원인(연결 실패, timeout 등)이 사라지므로 여기서 남긴다.
+            if (mapped !== error) console.error('[openai]', error);
+            throw mapped;
         }
     }
 

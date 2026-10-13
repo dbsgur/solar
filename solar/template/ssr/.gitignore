@@ -4,3 +4,5 @@ out
 .env
 next-env.d.ts
 *.tsbuildinfo
+# next dev 가 만드는 업그레이드 안내
+AGENTS.md

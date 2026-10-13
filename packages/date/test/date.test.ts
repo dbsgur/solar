@@ -118,6 +118,7 @@ describe('edge cases', () => {
   it('date() reads the day from date-time strings too', () => {
     assert.equal(D.date('2024-01-05'), 5);
     assert.equal(D.date('2024-01-05T10:00'), 5);
+    assert.equal(D.date('2024-01-05 10:00'), 5);
   });
 
   it('rejects invalid calendar dates instead of returning "Invalid Date"', () => {

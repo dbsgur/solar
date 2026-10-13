@@ -41,7 +41,7 @@ describe('normalizeAnswer', () => {
 
   it('validates the name (no scope / path / uppercase)', () => {
     assert.equal(normalizeAnswer(byKey('name'), 'my-app'), 'my-app');
-    ['my.app', 'a_b', 'web2'].forEach((good) =>
+    ['my.app', 'a_b', 'web2', 'my--app'].forEach((good) =>
       assert.equal(normalizeAnswer(byKey('name'), good), good),
     );
     // 경로 / 대문자 / 끝이나 연속된 구분자 / ~ (Docker 이미지명 불가) / 너무 긴 이름
