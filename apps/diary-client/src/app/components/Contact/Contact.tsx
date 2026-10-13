@@ -72,7 +72,6 @@ function Contact() {
         </IconButton>
         <DialogContent dividers>
           <Typography gutterBottom>email: dbsgur98@gmail.com</Typography>
-          <Typography gutterBottom>phone: 010-5797-6647</Typography>
           <Typography gutterBottom>made by Hyeok</Typography>
         </DialogContent>
       </BootstrapDialog>
