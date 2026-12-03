@@ -1,28 +1,22 @@
-// import { Navigate, Outlet, useLocation } from 'react-router-dom';
-// import { useUser } from '@libs/auth';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
+import { httpClient } from '~libs/http-client';
+import { ROUTE_ROOT } from '~routes/const';
 
+/**
+ * 로그인이 필요한 라우트. 인증 정보가 없으면 ROUTE_ROOT(또는 로그인 페이지)로 보낸다.
+ * TODO: 실제 인증 로직(useUser 등)으로 교체
+ */
 function AuthorizedRoute() {
-  // const [user] = useUser({ canBeUnauthenticated: true });
-  // const location = useLocation();
-
-  if (false) { // !user
-    // return <Navigate to={'ROUTE_SIGN_IN'} state={{ from: location }} replace />;
+  const location = useLocation();
+  if (!httpClient.hasAuthorization()) {
+    return <Navigate to={ROUTE_ROOT} state={{ from: location }} replace />;
   }
-
-  // return <Outlet />;
+  return <Outlet />;
 }
 
+/** 로그인 여부와 상관없이 접근 가능한 라우트 */
 function UnauthorizedRoute() {
-  // const [user] = useUser({ canBeUnauthenticated: true });
-  const [user] = [false];
-  // const location = useLocation();
-
-  if (user) {
-    // const state = location.state as { from?: string } | null;
-    // return <Navigate to={state?.from || 'ROUTE_ROOT'} state={{ from: location }} replace />;
-  }
-
-  // return <Outlet />;
+  return <Outlet />;
 }
 
 export { AuthorizedRoute, UnauthorizedRoute };

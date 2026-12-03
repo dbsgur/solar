@@ -3,7 +3,7 @@
     "scope": "typescriptreact",
     "prefix": "nc",
     "body": [
-      "function ${1:$TM_FILENAME_BASE}(props: { ${2} }) {",
+      "function ${1:${TM_FILENAME_BASE}}() {",
       "  // prop destruction",
       "  // lib, style hooks",
       "  // state, ref hooks",
@@ -11,10 +11,19 @@
       "  // calculated values",
       "  // effects",
       "  // handlers",
-      "  $0",
-      "  return (<></>);",
-      "}"
+      "",
+      "  return <div>$0</div>;",
+      "}",
+      "",
+      "export { ${1:${TM_FILENAME_BASE}} };",
+      ""
     ],
-    "description": "New Component"
+    "description": "Create a new component (named function + named export)"
+  },
+  "New Component Index": {
+    "scope": "typescriptreact,typescript",
+    "prefix": "nci",
+    "body": ["export * from './${1:${TM_DIRECTORY/^.+\\/(.*)$/$1/}}';", ""],
+    "description": "Barrel export for a component folder"
   }
 }

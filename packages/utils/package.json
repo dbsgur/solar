@@ -1,8 +1,14 @@
 {
-  "name": "utils",
+  "name": "@solar/utils",
+  "version": "1.0.0",
+  "private": true,
   "main": "dist/index.js",
-  "types": "src/index.ts",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
   "scripts": {
-    "build": "tsc"
+    "build": "tsc",
+    "typecheck": "tsc --noEmit"
   }
 }

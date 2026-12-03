@@ -1,5 +1,5 @@
 {
-  "extends": "../../client-config.json", // NOTE: 만들어질 프로젝트의 상대경로임.
+  "extends": "../../client-config.json", // NOTE: 만들어질 프로젝트(apps/<name>) 기준 상대경로
   "compilerOptions": {
     "baseUrl": "./src",
     "paths": {
@@ -10,15 +10,12 @@
       "~models": ["app/models"],
       "~repositories": ["app/repositories"],
       "~routes": ["app/routes"],
+      "~routes/*": ["app/routes/*"],
       "~screens": ["app/screens"]
     },
     "jsx": "react-jsx",
     "jsxImportSource": "@emotion/react"
   },
   "include": ["src"],
-  "exclude": ["node_modules"],
-  "typeRoots": [
-    "./node_modules/@types",
-    "../../node_modules/@types",
-  ]
+  "exclude": ["node_modules", "dist"]
 }

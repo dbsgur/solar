@@ -1,37 +1,169 @@
-# USAGE
+# ☀️ solar
 
-## Create Template
+내 프로젝트용 **모노레포 템플릿 + 앱 생성기(scaffolder)**.
+`yarn solar` 한 번으로 React CSR 앱이나 Koa API 서버를 `apps/<name>` 에 만들고, 바로 workspace 로 붙여서 개발을 시작한다.
 
-`cd solar && yarn install && npm run solar`
-
-- You select 'ssr'(🥲made it yet) or 'server' or 'csr'
-
----
-
-# EXPLAIN
-
-- MONO REPO
-
-  - Only use yarn
-  - yarn 4.1.0 (berry)
-  - turbo
-
-- Server
-
-  - USE DDD Architecture
-
-- Client (CSR)
-  - USE REACT, shadcn/ui, atomic pattern
+<p align="center">
+  <img src="docs/images/cli.png" alt="yarn solar 실행 화면" width="640" />
+</p>
 
 ---
 
-## TODO
+## ✨ What's inside
 
-- CREATE Nested Monorepo
-  - 프론트엔드, 백엔드를 통합한 모토레포를 구축하긴 했는데, 이것이 응집도를 떨어트리는 구조인것 같다.
-  - 아래처럼 구조를 가져가고 목적에 맞는 폴더에서 관리를 하는게 맞지 않나 생각이 든다.
-  - Root(common Package, Method Managing)
-  - ---Client Monorepo
-  - ---Server Monorepo
-  - 그러나, 아직 프로젝트가 많지도 않기도해서 지금의 구조를 유지한다.
-  - 후에 프로젝트가 많아져 관리가 복잡해지거나 응집도가 너무 낮아 코드 관리에 신경이 쓰인다면 아래 구조로 개선하자.
+| 영역                  | 구성                                                                                          |
+| --------------------- | --------------------------------------------------------------------------------------------- |
+| Monorepo              | Yarn 4 (berry, `node-modules` linker) workspaces + Turborepo                                  |
+| Scaffolder (`solar/`) | 대화형 / 비대화형 CLI → `solar/template/{csr,server}` 를 `apps/<name>` 로 복사                |
+| CSR 템플릿            | React 18 · TypeScript · Webpack 5 · React Router 6 · TanStack Query 5 · MUI 5 (다크모드 자동) |
+| SERVER 템플릿         | Koa · TypeScript · typedi · DDD 레이어 (application / domain / infrastructure)                |
+| 공용 패키지           | `@solar/date` (dayjs 래퍼), `@solar/utils`                                                    |
+| 품질                  | ESLint (airbnb) + Prettier · husky + lint-staged · GitHub Actions CI                          |
+
+## 🚀 Quick start
+
+```shell
+nvm use            # Node 20 (.nvmrc)
+corepack enable    # yarn 4.1.0 (packageManager)
+yarn install
+
+yarn solar         # 대화형으로 앱 생성
+yarn install       # 새 workspace 연결
+yarn workspace <name> start:dev
+```
+
+비대화형(CI 등)으로도 만들 수 있다.
+
+```shell
+yarn solar --name my-web --type csr
+yarn solar --name my-api --type server --version 0.1.0
+yarn solar --help
+```
+
+| 옵션            | 설명                                                    |
+| --------------- | ------------------------------------------------------- |
+| `-n, --name`    | 앱 이름. `apps/<name>` 으로 생성 (소문자/숫자/`-._~`)   |
+| `-t, --type`    | `csr` \| `server` \| `ssr` (ssr 은 Next.js 안내만 출력) |
+| `-v, --version` | `package.json` version (기본 `1.0.0`)                   |
+
+- 이미 있는 폴더나 예약된 이름(`solar` 등)이면 덮어쓰지 않고 에러로 종료한다.
+- 생성 중 실패하면 만들다 만 폴더를 지운다.
+- 템플릿 안의 `1name1` / `1version1` placeholder 가 모든 텍스트 파일에서 치환된다.
+
+## 🖼 Screenshots
+
+### CSR 템플릿 (`yarn solar --type csr` 직후)
+
+API 서버(`--type server`)의 `/health` 를 TanStack Query 로 호출해서 연결 상태를 보여준다. 시스템 설정에 따라 라이트/다크 테마가 자동 전환된다.
+
+| Light                                                 | Dark                                                |
+| ----------------------------------------------------- | --------------------------------------------------- |
+| ![CSR 템플릿 - light](docs/images/csr-home-light.png) | ![CSR 템플릿 - dark](docs/images/csr-home-dark.png) |
+
+| 404 (RouteError → NotFound)                  |
+| -------------------------------------------- |
+| ![CSR 템플릿 - 404](docs/images/csr-404.png) |
+
+### 예제 앱: diary (`apps/diary-client` + `apps/diary-server`)
+
+일기를 쓰면 OpenAI 로 시 / 랩 가사 / 그림으로 바꿔주는 앱. 템플릿으로 만든 앱이 실제로 어떻게 확장되는지 보여주는 예제다.
+
+| Home                                      | 일기 쓰기                                   |
+| ----------------------------------------- | ------------------------------------------- |
+| ![diary home](docs/images/diary-home.png) | ![diary write](docs/images/diary-write.png) |
+
+<details>
+<summary>CLI 전체 출력 (인트로 로고 포함)</summary>
+
+<img src="docs/images/cli-full.png" alt="yarn solar 전체 출력" width="560" />
+
+</details>
+
+## 📦 Structure
+
+```
+.
+├── apps/
+│   ├── diary-client/        # 예제 CSR 앱
+│   └── diary-server/        # 예제 API 서버 (OpenAI)
+├── packages/
+│   ├── date/                # @solar/date
+│   └── utils/               # @solar/utils
+├── solar/                   # scaffolder CLI
+│   ├── index.ts             # 진입점 (인자 파싱 → 프롬프트 → 생성)
+│   ├── questions.ts         # 질문 정의 (이름 / 버전 / 타입)
+│   ├── prompt/              # TextInput, Selection, ProgressBar, PackageBuilder, args
+│   ├── template/
+│   │   ├── csr/
+│   │   └── server/
+│   └── test/                # node:test 단위 테스트
+├── client-config.json       # CSR 앱 공용 tsconfig
+├── server-config.json       # 서버 / 패키지 공용 tsconfig
+└── turbo.json
+```
+
+### CSR 템플릿
+
+```
+src/app/
+├── App.tsx          # QueryClientProvider → ThemeProvider → ErrorBoundary → Suspense → Router
+├── components/      # Layout, Loading, NotFound, RouteError, ErrorBoundary, ThemeProvider
+├── screens/         # 라우트 단위 화면
+├── routes/          # createBrowserRouter + 경로 상수
+├── hooks/           # react-query 훅 (queryKey 관리)
+├── repositories/    # API 호출 (httpClient)
+├── models/          # 도메인 타입
+└── libs/            # http-client(axios), react-query, storage, auth-router
+```
+
+- import alias: `~components`, `~screens`, `~routes`, `~hooks`, `~repositories`, `~models`, `~libs/*`, `~assets/*`
+- `API_HOST` 는 `.env` → webpack `DefinePlugin` 으로 `__API_HOST__` 에 주입 (기본 `http://localhost:4000`)
+
+### SERVER 템플릿
+
+```
+src/
+├── app.ts           # Koa 조립: txId → logger → error-handler → CORS → rate-limit → body → router
+├── index.ts         # listen + graceful shutdown
+├── config/          # dotenv → 타입 있는 config
+├── middlewares/     # uuid(X-Request-Id), request-logger, error-handler(HttpError)
+├── routes/          # HTTP 레이어
+├── services/<domain>/{application,domain,infrastructure}
+└── libs/            # password(scrypt), ...
+```
+
+- 응답은 `{ data }`, 에러는 항상 `{ error: { status, message, txId } }` (매칭되는 라우트가 없을 때도 JSON 404)
+- 404 / 405 / 429 까지 모두 JSON 에러. 외부 SDK 에러의 status 는 믿지 않고 `502` 로 바꿔서 내부 정보 노출을 막음
+- `NODE_ENV=production` 에서는 5xx 메시지 숨김, `CORS_ORIGIN` 미설정 시 cross-origin 차단
+- `X-Forwarded-For` 는 `TRUST_PROXY=<프록시 개수>` 를 설정했을 때만 신뢰 (rate limit 우회 방지)
+- multipart(파일 업로드)는 전역으로 꺼져 있고, 필요한 라우트에만 켜도록 되어 있음
+
+## 🧰 Root scripts
+
+| 명령             | 설명                                |
+| ---------------- | ----------------------------------- |
+| `yarn solar`     | 앱 생성기                           |
+| `yarn dev`       | 모든 앱 `start:dev` (turbo)         |
+| `yarn build`     | 전체 빌드 (패키지 → 앱 순서)        |
+| `yarn typecheck` | 전체 `tsc --noEmit`                 |
+| `yarn lint`      | 전체 ESLint                         |
+| `yarn test`      | 테스트 (현재 solar CLI 단위 테스트) |
+| `yarn format`    | Prettier                            |
+
+커밋 시 husky 가 `lint-staged` 를 실행한다 (`apps/**` 는 ESLint `--fix`, 나머지는 Prettier).
+
+## ✅ CI
+
+`.github/workflows/ci.yml`
+
+1. `yarn install --immutable` → `typecheck` → `lint` → `test` → `build`
+2. **scaffold 검증**: `csr`, `server` 템플릿으로 실제 앱을 생성하고 `typecheck` / `lint` / `build` 까지 통과하는지 확인
+
+## 📝 TODO
+
+- Nested monorepo
+  - 지금은 프론트엔드 / 백엔드를 한 모노레포에 두고 있는데, 응집도가 떨어지는 구조일 수 있다.
+  - `Root(공용 패키지, 스크립트) ─┬─ Client monorepo └─ Server monorepo` 형태가 맞지 않나 싶지만, 아직 프로젝트가 많지 않아서 현재 구조를 유지한다.
+  - 프로젝트가 많아져 관리가 복잡해지면 그때 나눈다.
+- SSR 템플릿 (지금은 Next.js 안내만 출력)
+- 생성 시 dev server 포트 자동 할당 (지금은 CSR 3000 / SERVER 4000 고정, `PORT` 로 변경 가능)

@@ -1,35 +1,38 @@
 import { Inject, Service } from 'typedi';
-import { OpenAIClient } from '../../../libs/openai';
+import { OpenAIClient, TextStyle } from '../../../libs/openai';
+import { HttpError } from '../../../middlewares';
 import { Diary } from '../domain/model';
+
+const IMAGE_COUNT = 3;
 
 @Service()
 export class DiaryService {
     @Inject()
     private openAIClient!: OpenAIClient;
 
-    textToSpeech(diary: Diary) {
-        // const speech = this.openAIClient.createSpeech(diary.original);
-        return this.openAIClient.createSpeech(diary.original);
+    private parse(input: unknown) {
+        try {
+            return Diary.from(input);
+        } catch (error) {
+            throw new HttpError(400, (error as Error).message);
+        }
     }
 
-    fineTunning(type: 'poem' | 'rap') {
-        return this.openAIClient[type].fineTunning();
+    createText(style: TextStyle, input: unknown) {
+        return this.openAIClient.createText(style, this.parse(input).original);
     }
 
-    createText(type: 'poem' | 'rap', originalText: string) {
-        return this.openAIClient[type].create(originalText);
+    createSpeech(input: unknown) {
+        return this.openAIClient.createSpeech(this.parse(input).original);
     }
 
-    createSpeech(originalText: string) {
-        return this.openAIClient.createSpeech(originalText);
-    }
-
-    createImage(originalText: string) {
-        // ?? await 필요 없나 ?
-        return Promise.all([
-            this.openAIClient.createImage(originalText),
-            this.openAIClient.createImage(originalText),
-            this.openAIClient.createImage(originalText),
-        ]);
+    async createImages(input: unknown) {
+        const diary = this.parse(input);
+        const urls = await Promise.all(
+            Array.from({ length: IMAGE_COUNT }, () =>
+                this.openAIClient.createImage(diary.original),
+            ),
+        );
+        return urls.filter((url): url is string => Boolean(url));
     }
 }

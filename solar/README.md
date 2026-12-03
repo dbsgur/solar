@@ -1,27 +1,59 @@
-# INTRODUCE
+# solar (scaffolder)
 
-## SOLAR
+`solar/template/*` 를 `apps/<name>` 으로 복사해서 새 앱을 만드는 CLI. 매번 새 프로젝트를 만들 때 환경 설정을 반복하지 않으려고 만들었다.
 
-## PURPOSE
+```shell
+# 레포 루트에서
+yarn solar                                   # 대화형
+yarn solar --name my-web --type csr          # 비대화형
+yarn solar -n my-api -t server -v 0.1.0
+yarn solar --help
+```
 
-template generator이다. (only for react)
-매번 새로운 프로젝트 만들때 환경 설정을 도와줌.
+![yarn solar](../docs/images/cli.png)
 
-## TEMPLATE Environment
-### SERVER
-- koa
-- koa-body
-- @koa/router, @types/koa__router
-- sha.js
+## 동작
 
-### CSR
-- react, @types/react
-- react-dom, @types/react-dom
-- react-router-dom
-- react-query
-- webpack, webpack-cli, webpack-dev-server
-- html-webpack-plugin
+1. 인자 파싱 (`prompt/args.ts`). 모든 값이 있으면 프롬프트 없이 바로 생성
+2. 없는 값만 질문 (`TextInput` – 한 readline 을 공유해서 파이프 입력도 안전 / `Selection` – raw mode, ↑↓ 또는 j/k, Enter)
+3. `PackageBuilder`
+   - `apps/<name>` 이 이미 있거나 예약어면 중단
+   - `node_modules`, `dist`, `yarn.lock`, `.env` 등은 제외하고 복사
+   - 텍스트 파일의 `1name1` / `1version1` 치환
+   - 실패 시 생성 중이던 폴더 삭제
+
+## 템플릿
+
+### CSR (`template/csr`)
+
+- react, react-dom, react-router-dom 6
+- @tanstack/react-query 5
+- @mui/material 5 + @emotion
 - axios
+- webpack 5, webpack-dev-server, ts-loader, html-webpack-plugin, dotenv
+
+### SERVER (`template/server`)
+
+- koa, @koa/router, @koa/cors, koa-body, koa-ratelimit
+- typedi + reflect-metadata
+- dotenv, http-graceful-shutdown
+- ts-node-dev (dev), tsc (build)
 
 ### SSR
-- next
+
+Next.js 를 쓰자. 😁 (`create-next-app` 안내만 출력)
+
+## 개발
+
+```shell
+yarn workspace solar typecheck
+yarn workspace solar test    # node:test (args 파싱 / 검증)
+```
+
+템플릿을 고친 뒤에는 실제로 하나 만들어서 확인하는 게 제일 확실하다. (CI 의 `scaffold` job 이 같은 일을 한다)
+
+```shell
+yarn solar -n zz-check -t csr && yarn install
+yarn workspace zz-check typecheck && yarn workspace zz-check lint && yarn workspace zz-check build
+rm -rf apps/zz-check && yarn install
+```

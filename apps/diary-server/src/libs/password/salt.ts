@@ -1,6 +1,4 @@
-import * as ShaJs from 'sha.js';
+import { randomBytes } from 'crypto';
 
-/**
- * 현재는 now.toISOString()을 SHA-256으로 사용
- */
-export const generateSalt = () => ShaJs('sha256').update(new Date().toISOString()).digest('hex');
+/** 암호학적으로 안전한 랜덤 salt */
+export const generateSalt = (bytes = 16) => randomBytes(bytes).toString('hex');

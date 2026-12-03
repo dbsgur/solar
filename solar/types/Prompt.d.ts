@@ -1,4 +1,4 @@
-export type questionType = "input" | "list";
+export type questionType = 'input' | 'list';
 
 export interface IQuestionInfo {
   key: string;
@@ -10,3 +10,5 @@ export interface IQuestionInfo {
   validation?: string;
   errMsg?: string;
 }
+
+export type Answers = Record<string, string>;

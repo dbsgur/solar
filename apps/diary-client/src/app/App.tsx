@@ -1,22 +1,20 @@
-import { QueryClientProvider, QueryClient } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { Suspense } from 'react';
 import { RouterProvider } from 'react-router-dom';
-import { ErrorBoundary, ThemeProvider } from '~components';
+import { ErrorBoundary, Loading, ThemeProvider } from '~components';
+import { queryClient } from '~libs/react-query';
 import { AppRouter } from '~routes';
-
-const queryClient = new QueryClient();
 
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <ErrorBoundary>
-        {/* TODO: null -> Loading screen */}
-        <Suspense fallback={null}>
-          <ThemeProvider>
-            <RouterProvider router={AppRouter} />;
-          </ThemeProvider>
-        </Suspense>
-      </ErrorBoundary>
+      <ThemeProvider>
+        <ErrorBoundary>
+          <Suspense fallback={<Loading />}>
+            <RouterProvider router={AppRouter} />
+          </Suspense>
+        </ErrorBoundary>
+      </ThemeProvider>
     </QueryClientProvider>
   );
 }

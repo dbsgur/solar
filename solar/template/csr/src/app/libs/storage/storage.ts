@@ -1,67 +1,50 @@
-// TODO: REFACTORING
+type StorageType = 'local' | 'session';
 
-let defaultStorage: StorageType = "session";
+let defaultStorage: StorageType = 'session';
 
-type StorageType = "local" | "session";
-
-type AvailableStorageType = Record<StorageType, Storage>;
-
-const availableStorage: AvailableStorageType = {
-  local: localStorage,
-  session: sessionStorage,
+/**
+ * SSR / 프라이빗 모드 등 storage 접근이 막힌 환경에서도 터지지 않도록 lazy + try/catch로 감싼다.
+ */
+const getStorage = (type: StorageType): Storage | null => {
+  try {
+    return type === 'local' ? window.localStorage : window.sessionStorage;
+  } catch {
+    return null;
+  }
 };
+
+const TYPES: StorageType[] = ['local', 'session'];
 
 export const storage = {
   setDefault(type: StorageType) {
     defaultStorage = type;
   },
 
-  getItem(key: string) {
-    return availableStorage[defaultStorage].getItem(key);
+  getItem(key: string, type: StorageType = defaultStorage) {
+    return getStorage(type)?.getItem(key) ?? null;
   },
 
-  setItem(key: string, value: string) {
-    availableStorage[defaultStorage].setItem(key, value);
+  setItem(key: string, value: string, type: StorageType = defaultStorage) {
+    getStorage(type)?.setItem(key, value);
   },
 
-  removeItem(key: string) {
-    availableStorage[defaultStorage].removeItem(key);
+  removeItem(key: string, type: StorageType = defaultStorage) {
+    getStorage(type)?.removeItem(key);
   },
 
-  clear() {
-    availableStorage[defaultStorage].clear();
-  },
-
-  getItemOther(type: StorageType, key: string) {
-    return availableStorage[type].getItem(key);
-  },
-
-  setItemOther(type: StorageType, key: string, value: string) {
-    availableStorage[type].setItem(key, value);
-  },
-
-  removeItemOther(type: StorageType, key: string) {
-    availableStorage[type].removeItem(key);
-  },
-  clearOther(type: StorageType) {
-    availableStorage[type].clear();
+  clear(type: StorageType = defaultStorage) {
+    getStorage(type)?.clear();
   },
 
   setItemAll(key: string, value: string) {
-    Object.keys(availableStorage).map((type) =>
-      availableStorage[type as StorageType].setItem(key, value)
-    );
+    TYPES.forEach((type) => getStorage(type)?.setItem(key, value));
   },
 
   removeItemAll(key: string) {
-    Object.keys(availableStorage).map((type) =>
-      availableStorage[type as StorageType].removeItem(key)
-    );
+    TYPES.forEach((type) => getStorage(type)?.removeItem(key));
   },
 
   clearAll() {
-    Object.keys(availableStorage).map((type) =>
-      availableStorage[type as StorageType].clear()
-    );
+    TYPES.forEach((type) => getStorage(type)?.clear());
   },
 };

@@ -1,72 +1,55 @@
-import fs from 'fs';
-import path from 'path';
 import OpenAI from 'openai';
+import { Service } from 'typedi';
+import { config } from '../../config';
+import { HttpError } from '../../middlewares';
 
+export type TextStyle = 'poem' | 'rap';
+
+const SYSTEM_PROMPTS: Record<TextStyle, string> = {
+    poem: '너는 시인이야. 사용자가 쓴 일기를 감성적인 한국어 시로 바꿔줘. 제목 없이 본문만 출력해.',
+    rap: '너는 래퍼야. 사용자가 쓴 일기를 라임이 살아있는 한국어 랩 가사로 바꿔줘. 가사만 출력해.',
+};
+
+@Service()
 export class OpenAIClient {
     private _client?: OpenAI;
 
     private get client(): OpenAI {
+        if (!config.openai.apiKey) {
+            throw new HttpError(503, 'OPENAI_API_KEY is not configured');
+        }
         if (!this._client) {
-            // TODO : API Key 설정
-            this._client = new OpenAI();
+            this._client = new OpenAI({ apiKey: config.openai.apiKey });
         }
         return this._client;
     }
 
-    async createSpeech(text: string) {
-        // const speechFile = path.resolve('./speech.mp3');
-        // const mp3 = await this.client.audio.speech.create({
-        //     model: 'tts-1',
-        //     voice: 'alloy',
-        //     input: 'Today is a wonderful day to build something people love!',
-        // });
-        // const buffer = Buffer.from(await mp3.arrayBuffer());
-        // await fs.promises.writeFile(speechFile, buffer);
-        return this.client.audio.speech.create({
+    async createText(style: TextStyle, diary: string): Promise<string> {
+        const completion = await this.client.chat.completions.create({
+            model: config.openai.chatModel,
+            messages: [
+                { role: 'system', content: SYSTEM_PROMPTS[style] },
+                { role: 'user', content: diary },
+            ],
+        });
+        return completion.choices[0]?.message?.content ?? '';
+    }
+
+    async createSpeech(text: string): Promise<Buffer> {
+        const response = await this.client.audio.speech.create({
             model: 'tts-1-hd',
             voice: 'nova',
             input: text,
         });
+        return Buffer.from(await response.arrayBuffer());
     }
 
-    async createImage(prompt: string) {
-        const {
-            data: [{ url }],
-        } = await this.client.images.generate({
+    async createImage(prompt: string): Promise<string | undefined> {
+        const { data } = await this.client.images.generate({
             model: 'dall-e-3',
             style: 'natural',
             prompt,
         });
-        return url;
+        return data[0]?.url;
     }
-
-    public poem = {
-        fineTunning: async () => {
-            return this.client.files.create({
-                file: fs.createReadStream('PoemTone.jsonl'),
-                purpose: 'fine-tune',
-            });
-        },
-        create: (input: string) => {
-            return this.client.completions.create({
-                model: 'gpt-4',
-                prompt: input,
-            });
-        },
-    };
-
-    public rap = {
-        fineTunning: () => {
-            return this.client.files.create({
-                file: fs.createReadStream('RapTone.jsonl'),
-                purpose: 'fine-tune',
-            });
-        },
-        create: (input: string) => {
-            return this.client.completions.create({
-                model: 'gpt-4',
-                prompt: input,
-            });
-        },
-    };
 }

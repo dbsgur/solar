@@ -1,49 +1,40 @@
-import colors from "colors/safe";
+import colors from 'colors/safe';
 
 export class ProgressBar {
-  total: number;
-  current: number;
-  barLength: number;
+  private total = 100;
 
-  constructor() {
-    this.barLength = process.stdout.columns! - 30;
+  private current = 0;
+
+  private get enabled(): boolean {
+    return Boolean(process.stdout.isTTY);
+  }
+
+  private get barLength(): number {
+    const columns = process.stdout.columns ?? 80;
+    // NOTE: 좁은 터미널에서 음수 길이로 RangeError가 나지 않도록 범위를 고정한다.
+    return Math.max(10, Math.min(40, columns - 30));
   }
 
   init(): void {
-    this.total = 100;
     this.current = 0;
-    this.update(this.current);
+    this.update(0);
   }
 
   update(current: number): void {
-    this.current = current;
-    const currentProgress = this.current / this.total;
-    this.draw(currentProgress);
+    this.current = Math.max(0, Math.min(this.total, current));
+    if (this.enabled) this.draw(this.current / this.total);
   }
 
-  draw(currentProgress: number): void {
-    const filledBarLength = (currentProgress * this.barLength).toFixed(0);
-    const emptyBarLength = this.barLength - Number(filledBarLength);
-    const filledBar = this.get_bar(
-      Number(filledBarLength),
-      "*",
-      colors.bgGreen
-    );
-    const emptyBar = this.get_bar(emptyBarLength, "-", colors.bgBlack);
-    const percentageProgress = (currentProgress * 100).toFixed(2);
+  done(): void {
+    this.update(this.total);
+    if (this.enabled) process.stdout.write('\n');
+  }
+
+  private draw(progress: number): void {
+    const filled = Math.round(progress * this.barLength);
+    const bar = colors.green('█'.repeat(filled)) + colors.gray('░'.repeat(this.barLength - filled));
     process.stdout.clearLine(0);
     process.stdout.cursorTo(0);
-    process.stdout.write(
-      `진행률: [${filledBar}${emptyBar}] | ${percentageProgress}%`
-    );
-  }
-
-  private get_bar(
-    length: number,
-    char: string,
-    color: (str: string) => string
-  ): string {
-    const str = char.repeat(length);
-    return color(str);
+    process.stdout.write(`진행률: [${bar}] ${(progress * 100).toFixed(0).padStart(3)}%`);
   }
 }
