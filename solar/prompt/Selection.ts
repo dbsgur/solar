@@ -1,108 +1,85 @@
-import { stdout, stdin } from "process";
-import colors from "colors/safe";
-import { IQuestionInfo } from "../types/Prompt";
+import readline from 'readline';
+import colors from 'colors/safe';
+import { IQuestionInfo } from '../types/Prompt';
+
+const HIDE_CURSOR = '\x1B[?25l';
+const SHOW_CURSOR = '\x1B[?25h';
 
 export class Selection {
-  resolve: (choice: string) => void;
-  questionInfo: IQuestionInfo;
-  y: number;
+  private index = 0;
 
-  constructor(questionInfo: IQuestionInfo, resolve: (choice: string) => void) {
-    this.questionInfo = questionInfo;
-    this.resolve = resolve;
-    this.y = 0;
-  }
+  constructor(private readonly questionInfo: IQuestionInfo) {}
 
   private get choices(): string[] {
-    return this.questionInfo.choices;
+    return this.questionInfo.choices ?? [];
   }
 
-  private get question(): string {
-    return this.questionInfo.question;
-  }
+  ask(): Promise<string> {
+    const { stdin, stdout } = process;
+    if (!stdin.isTTY) {
+      return Promise.reject(
+        new Error(
+          `TTY가 아닌 환경에서는 선택지를 고를 수 없습니다. --${this.questionInfo.key} 옵션을 사용해주세요.`,
+        ),
+      );
+    }
 
-  private hideCursor(): void {
-    stdout.write("\x1B[?25l");
-  }
+    stdout.write(`🍓 ${colors.green(this.questionInfo.question)}\n`);
+    stdout.write(HIDE_CURSOR);
+    // NOTE: 어떤 경로로 종료되든 커서는 복구한다.
+    process.once('exit', () => stdout.write(SHOW_CURSOR));
+    this.render(false);
 
-  private showCursor(): void {
-    stdout.write("\x1B[?25h");
-  }
-
-  private write(str: string): void {
-    stdout.write(str);
-  }
-
-  start(): void {
-    this.write(`🍓 ${colors.green(this.question)}\n`);
-    stdin.on("keypress", this.keyPressedEventHandler(this));
-    // readline.emitKeypressEvents(stdin);
+    readline.emitKeypressEvents(stdin);
     stdin.setRawMode(true);
     stdin.resume();
-    stdin.setEncoding("utf-8");
-    this.printChoices();
-    this.hideCursor();
+
+    return new Promise((resolve) => {
+      const cleanup = () => {
+        stdin.removeListener('keypress', onKeypress);
+        stdin.setRawMode(false);
+        stdin.pause();
+        stdout.write(SHOW_CURSOR);
+      };
+
+      const onKeypress = (_: string, key: readline.Key | undefined) => {
+        if (!key) return;
+        if (key.ctrl && key.name === 'c') {
+          cleanup();
+          process.exit(130);
+        }
+        switch (key.name) {
+          case 'up':
+          case 'k':
+            this.index = (this.index - 1 + this.choices.length) % this.choices.length;
+            this.render(true);
+            break;
+          case 'down':
+          case 'j':
+            this.index = (this.index + 1) % this.choices.length;
+            this.render(true);
+            break;
+          case 'return':
+          case 'enter':
+            cleanup();
+            resolve(this.choices[this.index]);
+            break;
+          default:
+        }
+      };
+
+      stdin.on('keypress', onKeypress);
+    });
   }
 
-  private printChoices(): void {
-    for (let i = 0; i < this.choices.length; i++) {
-      this.printChoice(i);
+  private render(redraw: boolean): void {
+    const { stdout } = process;
+    if (redraw) {
+      readline.moveCursor(stdout, 0, -this.choices.length);
+      readline.clearScreenDown(stdout);
     }
-  }
-
-  private printChoice(index: number): void {
-    if (this.y === index) {
-      this.write(colors.blue(`>  ${this.choices[index]}`) + "\n");
-    } else {
-      this.write(`   ${this.choices[index]}` + "\n");
-    }
-  }
-
-  private reprintChoices(): void {
-    for (let i = this.choices.length - 1; i >= 0; i--) {
-      stdout.moveCursor(0, 0);
-      stdout.clearLine(0);
-      stdout.moveCursor(0, i - this.choices.length - i);
-      stdout.clearLine(0);
-      this.printChoices();
-      this.hideCursor();
-    }
-  }
-
-  private keyPressedEventHandler(
-    self: Selection
-  ): (str: string, key: any) => void {
-    return (_, key) => {
-      const { name } = key;
-      switch (name) {
-        case "return":
-          self.showCursor();
-          return self.enter();
-        case "up":
-          return self.upArrow();
-        case "down":
-          return self.downArrow();
-        default:
-          return;
-      }
-    };
-  }
-
-  private upArrow(): void {
-    if (this.y > 0) {
-      this.y--;
-      this.reprintChoices();
-    }
-  }
-
-  private downArrow(): void {
-    if (this.y < this.choices.length - 1) {
-      this.y++;
-      this.reprintChoices();
-    }
-  }
-
-  private enter(): void {
-    this.resolve(this.choices[this.y]);
+    this.choices.forEach((choice, i) => {
+      stdout.write(i === this.index ? colors.cyan(`❯ ${choice}\n`) : `  ${choice}\n`);
+    });
   }
 }

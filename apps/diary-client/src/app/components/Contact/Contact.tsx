@@ -9,7 +9,7 @@ import { styled } from '@mui/material/styles';
 import { TransitionProps } from '@mui/material/transitions';
 import Typography from '@mui/material/Typography';
 import * as React from 'react';
-import { BackGroundImage } from '~components';
+import { BackGroundImage } from '../BackgroundImage';
 
 const Transition = React.forwardRef(
   (
@@ -34,15 +34,17 @@ function Contact() {
   return (
     <>
       <Button
-        // variant="outlined"
+        variant="outlined"
+        aria-label="Contact"
         onClick={() => setOpen(true)}
         css={{
           width: '50px',
-          position: 'absolute',
-          right: '0',
-          bottom: '0',
-          marginBottom: '10px',
-          marginRight: '10px',
+          height: '50px',
+          padding: 0,
+          overflow: 'hidden',
+          position: 'fixed',
+          right: '16px',
+          bottom: '16px',
         }}
       >
         <BackGroundImage imageUrl="https://tvstore-phinf.pstatic.net/20210622_99/1624331122672o6h8J_JPEG/00022.jpg" />

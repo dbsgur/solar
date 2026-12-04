@@ -1,32 +1,28 @@
-import { Prompt } from "./prompt";
-import { IQuestionInfo } from "./types";
+import colors from 'colors/safe';
+import { HELP, PackageBuilder, Prompt, parseArgs, validateAnswers } from './prompt';
+import { questions } from './questions';
 
-const questions: IQuestionInfo[] = [
-  {
-    key: "name",
-    type: "input",
-    question: "프로젝트 이름을 설정해주세요: \n",
-    validation: "^(?:@[a-z0-9-*~][a-z0-9-*._~]*/)?[a-z0-9-~][a-z0-9-.~]*$",
-    errMsg: "유효하지 않은 프로젝트 이름입니다.",
-    required: true,
-  },
-  {
-    key: "version",
-    type: "input",
-    question: "버전을 입력해주세요: default -> 1.0.0 \n",
-    validation: "^\\d{1,2}\\.\\d{1,2}\\.\\d{1,2}$",
-    errMsg: "유효하지 않은 버전입니다.",
-    default: "1.0.0",
-  },
-  {
-    key: "renderType",
-    type: "list",
-    choices: ["SSR", "CSR", "SERVER"],
-    question: `SSR, CSR, SERVER 중에 선택해주세요:`,
-  },
-];
+async function main(): Promise<void> {
+  const presetAnswers = parseArgs(
+    process.argv.slice(2),
+    questions.map((q) => q.key),
+  );
+  if (presetAnswers.help) {
+    console.log(HELP);
+    return;
+  }
 
-new Prompt()
-  .setQuestions(questions)
-  .start()
-  .then((_) => _);
+  // NOTE: 모든 값이 인자로 들어오면 프롬프트 없이 바로 생성한다. (CI / 비대화형 환경)
+  if (questions.every((q) => presetAnswers[q.key] !== undefined || q.default !== undefined)) {
+    const answers = validateAnswers(questions, presetAnswers);
+    await new PackageBuilder().build(answers);
+    return;
+  }
+
+  await new Prompt().setQuestions(questions).start(presetAnswers);
+}
+
+main().catch((error: Error) => {
+  console.error(colors.red(`\n🚨 ${error.message}`));
+  process.exit(1);
+});

@@ -1,35 +1,22 @@
-import { Inject } from 'typedi';
-import { OpenAIClient } from '../../../libs/openai';
+const MAX_LENGTH = 2000;
 
+/**
+ * Domain: 일기 본문 검증 규칙
+ */
 export class Diary {
-    @Inject()
-    private openAIClient!: OpenAIClient;
+    readonly original: string;
 
-    id!: number;
-
-    original!: string;
-
-    poem?: string;
-
-    rap?: string;
-
-    constructor(original: string) {
+    private constructor(original: string) {
         this.original = original;
     }
 
-    // ?? openAI 호출이 도메인 로직에 들어가는 것이 맞는지 의문
-    // ?? 일단 서비스에서 호출하는 형식으로 사용
-    async setPoem(originalText: string) {
-        const {
-            choices: [{ text: poem }],
-        } = await this.openAIClient.poem.create(originalText);
-        this.poem = poem;
-    }
-
-    async setRap(originalText: string) {
-        const {
-            choices: [{ text: rap }],
-        } = await this.openAIClient.rap.create(originalText);
-        this.rap = rap;
+    static from(input: unknown): Diary {
+        if (typeof input !== 'string' || !input.trim()) {
+            throw new Error('diary is required');
+        }
+        if (input.length > MAX_LENGTH) {
+            throw new Error(`diary must be at most ${MAX_LENGTH} characters`);
+        }
+        return new Diary(input.trim());
     }
 }

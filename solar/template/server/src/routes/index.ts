@@ -1,10 +1,14 @@
 import Router from '@koa/router';
-import { Context } from 'koa';
+import { exampleRouter } from './example';
 
 export const router = new Router();
 
-// TODO: USE Hapi/Joi
-
-router.get('/ping', (ctx: Context) => {
+router.get('/ping', (ctx) => {
     ctx.body = 'pong';
 });
+
+router.get('/health', (ctx) => {
+    ctx.body = { data: { status: 'ok', uptime: process.uptime() } };
+});
+
+router.use(exampleRouter.routes(), exampleRouter.allowedMethods());

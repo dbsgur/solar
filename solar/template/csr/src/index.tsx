@@ -1,7 +1,12 @@
+import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './app/App';
-import React from 'react';
 
-// Render your React component instead
-const root = createRoot(document.getElementById('app')!);
-root.render(<App/>);
+const container = document.getElementById('app');
+if (!container) throw new Error('#app element not found');
+
+createRoot(container).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+);

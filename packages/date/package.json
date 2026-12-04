@@ -1,8 +1,17 @@
 {
-  "name": "date",
+  "name": "@solar/date",
+  "version": "1.0.0",
+  "private": true,
   "main": "dist/index.js",
-  "types": "src/index.ts",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
   "scripts": {
-    "build": "tsc"
+    "build": "tsc",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "dayjs": "^1.11.10"
   }
 }

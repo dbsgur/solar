@@ -1,14 +1,34 @@
 import Router from '@koa/router';
-import { chatRouter } from './chat';
-import { imagesRouter } from './images';
-import { speechRouter } from './speech';
+import { Container } from 'typedi';
+import { TextStyle } from '../../libs/openai';
+import { DiaryService } from '../../services/diary/application/service';
 
-const router = new Router({
-    prefix: '/diary',
+const router = new Router({ prefix: '/diary' });
+
+const body = (ctx: { request: { body?: unknown } }) =>
+    (ctx.request.body ?? {}) as { diary?: unknown; style?: unknown };
+
+/** POST /diary/chat { diary, style?: 'poem' | 'rap' } -> { data: string } */
+router.post('/chat', async (ctx) => {
+    const { diary, style } = body(ctx);
+    const textStyle: TextStyle = style === 'rap' ? 'rap' : 'poem';
+    ctx.body = {
+        data: await Container.get(DiaryService).createText(textStyle, diary),
+    };
 });
 
-router.use(speechRouter.routes());
-router.use(chatRouter.routes());
-router.use(imagesRouter.routes());
+/** POST /diary/speech { diary } -> audio/mpeg */
+router.post('/speech', async (ctx) => {
+    const { diary } = body(ctx);
+    ctx.type = 'audio/mpeg';
+    ctx.body = await Container.get(DiaryService).createSpeech(diary);
+});
+
+/** POST /diary/images { diary } -> { data: string[] } */
+router.post('/images', async (ctx) => {
+    const { diary } = body(ctx);
+    ctx.status = 201;
+    ctx.body = { data: await Container.get(DiaryService).createImages(diary) };
+});
 
 export { router as diaryRouter };

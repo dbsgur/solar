@@ -1,24 +1,17 @@
-import readline from "readline";
-import colors from "colors/safe";
-import { PackageBuilder, Selection, TextInput } from "./";
-import { IQuestionInfo, questionType } from "../types/Prompt";
+import readline from 'readline';
+import colors from 'colors/safe';
+import { Answers, IQuestionInfo } from '../types/Prompt';
+import { normalizeAnswer, validateAnswers } from './args';
+import { PackageBuilder } from './PackageBuilder';
+import { Selection } from './Selection';
+import { LineReader, TextInput } from './TextInput';
 
 export class Prompt {
-  private r: readline.Interface;
-  private questions: IQuestionInfo[];
-  private answers: Record<string, string> = {};
-  private packageBuilder: PackageBuilder;
+  private questions: IQuestionInfo[] = [];
 
-  constructor() {
-    this.r = readline.createInterface({
-      input: process.stdin,
-      output: process.stdout,
-    });
-    this.r.on("close", () => {
-      process.exit();
-    });
-    this.packageBuilder = new PackageBuilder();
-  }
+  private answers: Answers = {};
+
+  private packageBuilder = new PackageBuilder();
 
   setQuestions(questions: IQuestionInfo[]): this {
     this.questions = questions;
@@ -79,50 +72,62 @@ export class Prompt {
     console.log(colors.cyan(`@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@\n`));
   }
 
-  // prettier-ignore
-  logOutro() {
-    console.log(colors.red("\n\n/********************************************/"));
-    console.log(colors.red("   Project setup is done. 🌞     "));
-    console.log(colors.red("       Please read README.md file. 😁    "));
-    console.log(colors.red(`           cd apps/프로젝트 이름          `));
-    console.log(colors.red("/********************************************/\n\n"));
-  }
+  private rl: readline.Interface | null = null;
 
-  private getInput(index: number, resolve: (value: string) => void): void {
-    new TextInput(this.questions[index], resolve).start(this.r);
-  }
+  private reader: LineReader | null = null;
 
-  private getChoices(index: number, resolve: (value: string) => void): void {
-    new Selection(this.questions[index], resolve).start();
-  }
-
-  private async getInputByType(index: number): Promise<string> {
-    const type: questionType = this.questions[index].type;
-    const table: {
-      [key in questionType]: (
-        index: number,
-        resolve: (value: string) => void
-      ) => void;
-    } = {
-      input: (index, resolve) => this.getInput(index, resolve),
-      list: (index, resolve) => this.getChoices(index, resolve),
-    };
-
-    return await new Promise((resolve) => {
-      table[type](index, resolve);
-    });
-  }
-
-  async start(): Promise<void> {
-    this.logIntro();
-    let i = 0;
-    while (true) {
-      if (!this.questions[i]) break;
-      else this.answers[this.questions[i].key] = await this.getInputByType(i);
-      i++;
+  private getReader(): LineReader {
+    if (!this.rl || !this.reader) {
+      this.rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+      this.rl.on('SIGINT', () => {
+        process.stdout.write('\n');
+        process.exit(130);
+      });
+      this.reader = new LineReader(this.rl);
     }
-    await this.packageBuilder.build(this.answers);
-    this.logOutro();
-    this.r.close();
+    return this.reader;
+  }
+
+  private closeReadline(): void {
+    this.rl?.removeAllListeners('close');
+    this.rl?.close();
+    this.rl = null;
+    this.reader = null;
+  }
+
+  private ask(question: IQuestionInfo): Promise<string> {
+    if (question.type === 'list') {
+      // NOTE: Selection 은 raw mode 로 stdin 을 직접 읽으므로 readline 을 먼저 닫는다.
+      this.closeReadline();
+      return new Selection(question).ask();
+    }
+    return new TextInput(question, this.getReader()).ask();
+  }
+
+  /**
+   * @param preset CLI 인자로 미리 받은 값. 유효한 값은 질문을 건너뛴다.
+   */
+  async start(preset: Answers = {}): Promise<void> {
+    this.logIntro();
+    try {
+      // eslint-disable-next-line no-restricted-syntax
+      for (const question of this.questions) {
+        const presetValue = preset[question.key];
+        let answer: string | null = null;
+        if (presetValue !== undefined) {
+          try {
+            answer = normalizeAnswer(question, presetValue);
+            console.log(`✅ ${colors.green(question.key)}: ${answer}`);
+          } catch (error) {
+            console.log(colors.red(`🚨 ${(error as Error).message}`));
+          }
+        }
+        // eslint-disable-next-line no-await-in-loop
+        this.answers[question.key] = answer ?? (await this.ask(question));
+      }
+    } finally {
+      this.closeReadline();
+    }
+    await this.packageBuilder.build(validateAnswers(this.questions, this.answers));
   }
 }

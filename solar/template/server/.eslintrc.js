@@ -1,25 +1,27 @@
 module.exports = {
+    root: true,
     parser: '@typescript-eslint/parser',
-    extends: ['airbnb', 'prettier'],
-    plugins: ['prettier'],
+    extends: ['airbnb-base', 'prettier'],
+    plugins: ['@typescript-eslint', 'prettier'],
     rules: {
-        'no-console': 'off',
-        'no-unused-vars': 'warn',
         'prettier/prettier': 'error',
+        'no-underscore-dangle': 'off',
+        'no-console': 'off',
+        'class-methods-use-this': 'off',
+        'no-useless-constructor': 'off',
+        'no-empty-function': 'off',
+        'no-unused-vars': 'off',
+        '@typescript-eslint/no-unused-vars': [
+            'warn',
+            { argsIgnorePattern: '^_' },
+        ],
         'import/prefer-default-export': 'off',
         'import/no-unresolved': 'error',
-        'react/no-unknown-property': [
-            'error',
-            { ignore: ['css', 'className'] },
-        ],
         'arrow-body-style': 'off',
         'import/extensions': [
             'error',
-            'always',
-            {
-                js: 'never',
-                ts: 'never',
-            },
+            'ignorePackages',
+            { js: 'never', ts: 'never' },
         ],
         'import/order': [
             'error',
@@ -30,15 +32,13 @@ module.exports = {
                     'internal',
                     ['parent', 'sibling', 'index'],
                 ],
-                alphabetize: {
-                    order: 'asc',
-                    caseInsensitive: true,
-                },
+                alphabetize: { order: 'asc', caseInsensitive: true },
             },
         ],
     },
     parserOptions: {
-        ecmaVersion: 2021,
+        ecmaVersion: 2022,
+        sourceType: 'module',
     },
     settings: {
         'import/resolver': {

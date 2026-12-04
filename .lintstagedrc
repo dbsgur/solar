@@ -1,3 +1,5 @@
 {
-  "**/*.{js,ts,jsx,tsx}": ["eslint --fix"]
+  "apps/**/*.{js,ts,jsx,tsx}": ["eslint --fix"],
+  "{packages,solar}/**/*.{js,ts}": ["prettier --write"],
+  "*.{json,md}": ["prettier --write"]
 }

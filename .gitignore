@@ -35,3 +35,11 @@ dist
 .env
 
 apps/*/.env.local
+
+# nested lockfiles / install state (this is a single yarn workspace)
+**/yarn.lock
+!/yarn.lock
+**/.yarn/install-state.gz
+
+# build artifacts
+*.tsbuildinfo

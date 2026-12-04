@@ -1,24 +1,29 @@
-import { ThemeProvider as MuiThemeProvider } from '@emotion/react';
-import { createTheme } from '@mui/material';
-import { ReactNode } from 'react';
+import CssBaseline from '@mui/material/CssBaseline';
+import { ThemeProvider as MuiThemeProvider, createTheme } from '@mui/material/styles';
+import useMediaQuery from '@mui/material/useMediaQuery';
+import { ReactNode, useMemo } from 'react';
 
-const customTheme = createTheme({
-  palette: {
-    mode: 'dark',
-  },
-});
+function ThemeProvider({ children }: { children: ReactNode }) {
+  const prefersDark = useMediaQuery('(prefers-color-scheme: dark)', { noSsr: true });
 
-function ThemeProvider(props: { children: ReactNode }) {
-  // prop destruction
-  const { children } = props;
-  // lib, style hooks
-  // state, ref hooks
-  // query hooks
-  // calculated values
-  // effects
-  // handlers
+  const theme = useMemo(
+    () =>
+      createTheme({
+        palette: {
+          mode: prefersDark ? 'dark' : 'light',
+          primary: { main: '#f59e0b' },
+        },
+        shape: { borderRadius: 12 },
+      }),
+    [prefersDark],
+  );
 
-  return <MuiThemeProvider theme={customTheme}>{children}</MuiThemeProvider>;
+  return (
+    <MuiThemeProvider theme={theme}>
+      <CssBaseline />
+      {children}
+    </MuiThemeProvider>
+  );
 }
 
 export { ThemeProvider };

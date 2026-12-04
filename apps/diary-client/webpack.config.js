@@ -1,16 +1,29 @@
 const path = require('path');
+const dotenv = require('dotenv');
 const HtmlWebpackPlugin = require('html-webpack-plugin');
+const { DefinePlugin } = require('webpack');
 const resolve = require('./webpack.config.resolve');
 
-module.exports = () => {
+// NOTE: .env -> process.env (이미 셸에 설정된 값이 우선)
+dotenv.config({ path: path.resolve(__dirname, '.env') });
+
+module.exports = (_env, argv = {}) => {
+  const isProduction = argv.mode === 'production';
   return {
     resolve,
     entry: ['./src/global.css', './src/index.tsx'],
     output: {
       path: path.resolve(__dirname, 'dist'),
-      filename: 'bundle.js',
+      filename: isProduction ? '[name].[contenthash].js' : '[name].js',
       publicPath: '/',
+      clean: true,
     },
+    performance: {
+      // NOTE: React + MUI 기본 번들이 ~380KB 이므로 기본값(244KB) 대신 512KB 기준으로 경고한다.
+      maxEntrypointSize: 512 * 1024,
+      maxAssetSize: 512 * 1024,
+    },
+    devtool: isProduction ? 'source-map' : 'eval-cheap-module-source-map',
     module: {
       rules: [
         {
@@ -19,17 +32,12 @@ module.exports = () => {
           use: { loader: require.resolve('ts-loader') },
         },
         {
-          test: /\.css$/, // .css 확장자를 가진 파일에 적용될 로더 설정
-          use: [
-            'style-loader',
-            {
-              loader: 'css-loader',
-              options: {
-                importLoaders: 1,
-                modules: false,
-              },
-            },
-          ], // 사용할 로더 설정
+          test: /\.css$/,
+          use: ['style-loader', { loader: 'css-loader', options: { importLoaders: 1 } }],
+        },
+        {
+          test: /\.(png|jpe?g|gif|svg|webp|ico)$/i,
+          type: 'asset',
         },
       ],
     },
@@ -38,13 +46,14 @@ module.exports = () => {
         template: './src/index.html',
         favicon: './src/assets/favicon/example.ico',
       }),
+      new DefinePlugin({
+        __API_HOST__: JSON.stringify(process.env.API_HOST || 'http://localhost:4000'),
+        __COMMIT_HASH__: JSON.stringify(process.env.COMMIT_HASH || 'local'),
+      }),
     ],
     devServer: {
-      static: {
-        directory: path.join(__dirname, 'dist'),
-      },
       compress: true,
-      port: 3000,
+      port: Number(process.env.PORT) || 3000,
       historyApiFallback: true,
     },
   };

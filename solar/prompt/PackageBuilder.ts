@@ -1,138 +1,130 @@
-import fsExtra from "fs-extra";
-import fs from "fs";
-import path from "path";
-import { ProgressBar } from "./index";
-import colors from "colors/safe";
+import fs from 'fs/promises';
+import path from 'path';
+import colors from 'colors/safe';
+import fsExtra from 'fs-extra';
+import { Answers } from '../types/Prompt';
+import { ProgressBar } from './ProgressBar';
+
+type TemplateName = 'csr' | 'server';
+
+const TEMPLATE_ROOT = path.resolve(__dirname, '../template');
+const APPS_ROOT = path.resolve(__dirname, '../../apps');
+
+// NOTE: 템플릿 안에 로컬 설치 흔적이 있더라도 생성될 앱에는 복사하지 않는다.
+const IGNORED = new Set([
+  'node_modules',
+  'dist',
+  'yarn.lock',
+  '.yarn',
+  '.turbo',
+  '.env',
+  '.env.local',
+]);
+
+// NOTE: 루트 workspace 이름과 겹치면 yarn install 이 깨진다.
+const RESERVED_NAMES = new Set(['solar', 'hyeok-solar', 'packages', 'apps']);
+
+// NOTE: 템플릿 파일 안의 placeholder. 텍스트 파일 전체에서 치환한다.
+const PLACEHOLDER_NAME = /1name1/g;
+const PLACEHOLDER_VERSION = /1version1/g;
+const TEXT_EXTENSIONS = new Set([
+  '.json',
+  '.md',
+  '.html',
+  '.ts',
+  '.tsx',
+  '.js',
+  '.css',
+  '.example',
+]);
+
+async function listFiles(dir: string): Promise<string[]> {
+  const entries = await fs.readdir(dir, { withFileTypes: true });
+  const nested = await Promise.all(
+    entries.map((entry) => {
+      const fullPath = path.join(dir, entry.name);
+      return entry.isDirectory() ? listFiles(fullPath) : Promise.resolve([fullPath]);
+    }),
+  );
+  return nested.flat();
+}
 
 export class PackageBuilder {
-  current: number = 0;
-  progressBar: ProgressBar;
+  private progressBar = new ProgressBar();
 
-  constructor() {
-    this.progressBar = new ProgressBar();
-  }
-
-  private async endLoading(): Promise<void> {
-    if (this.current >= 100) return;
-    for (let index = this.current + 10; index < 100; index += 10) {
-      await new Promise<void>((resolve) => {
-        setTimeout(() => {
-          this.current = index;
-          this.progressBar.update(this.current);
-          resolve();
-        }, 100);
-      });
-    }
-    this.current = 100;
-    this.progressBar.update(100);
-  }
-
-  private loading(): void {
-    this.current = this.current >= 100 ? this.current : this.current + 10;
-    this.progressBar.update(this.current);
-  }
-
-  async build(answers: Record<string, string>): Promise<void> {
-    const data: Record<
-      string,
-      (answers: Record<string, string>) => Promise<void>
-    > = {
-      SSR: async (answers) =>
+  async build(answers: Answers): Promise<void> {
+    const { renderType, name } = answers;
+    switch (renderType) {
+      case 'CSR':
+        await this.createTemplate('csr', answers);
+        break;
+      case 'SERVER':
+        await this.createTemplate('server', answers);
+        break;
+      case 'SSR':
         console.log(
-          colors.red(
-            "You use NEXT.JS, I don't make it better than NEXT.JS. 😁",
+          colors.yellow("\nSSR은 Next.js를 쓰세요. I don't make it better than NEXT.JS. 😁"),
+        );
+        console.log(colors.gray('  yarn dlx create-next-app apps/' + name));
+        return;
+      default:
+        throw new Error(`알 수 없는 renderType: ${renderType}`);
+    }
+    this.logOutro(name);
+  }
+
+  private async createTemplate(template: TemplateName, { name, version }: Answers): Promise<void> {
+    const src = path.join(TEMPLATE_ROOT, template);
+    const dest = path.join(APPS_ROOT, name);
+
+    if (RESERVED_NAMES.has(name)) {
+      throw new Error(`"${name}" 은(는) 예약된 이름입니다. 다른 이름을 사용해주세요.`);
+    }
+    if (await fsExtra.pathExists(dest)) {
+      throw new Error(`apps/${name} 폴더가 이미 존재합니다. 다른 이름을 사용해주세요.`);
+    }
+
+    this.progressBar.init();
+    try {
+      await fsExtra.copy(src, dest, {
+        overwrite: false,
+        errorOnExist: true,
+        filter: (file) => !IGNORED.has(path.basename(file)),
+      });
+      this.progressBar.update(50);
+
+      const files = (await listFiles(dest)).filter((file) =>
+        TEXT_EXTENSIONS.has(path.extname(file)),
+      );
+      await Promise.all(
+        files.map((file) =>
+          this.replaceInFile(file, (data) =>
+            data.replace(PLACEHOLDER_NAME, name).replace(PLACEHOLDER_VERSION, version),
           ),
         ),
-      CSR: async (answers) => this.createTemplate("csr", answers),
-      SERVER: async (answers) => this.createTemplate("server", answers),
-    };
-    await data[answers.renderType](answers);
+      );
+      this.progressBar.done();
+    } catch (error) {
+      // NOTE: 중간에 실패하면 반쯤 만들어진 폴더를 남기지 않는다.
+      await fsExtra.remove(dest);
+      throw error;
+    }
   }
 
-  async copyDir(templateFolderName: string, name: string): Promise<void> {
-    const src = path.resolve(__dirname, `../template/${templateFolderName}`);
-    const dest = path.resolve(__dirname, `../../apps/${name}`);
-    await new Promise<void>((resolve) => {
-      fsExtra.copy(src, dest).then(() => resolve());
-    });
+  private async replaceInFile(filePath: string, replacer: (data: string) => string): Promise<void> {
+    const data = await fs.readFile(filePath, 'utf-8');
+    const replaced = replacer(data);
+    if (replaced !== data) await fs.writeFile(filePath, replaced, 'utf-8');
   }
 
-  private async changeWord(
-    destFilePath: string,
-    func: (data: string) => string,
-    data: string,
-  ): Promise<void> {
-    await new Promise<void>((resolve, reject) => {
-      fs.writeFile(destFilePath, func(data), "utf-8", (err) => {
-        if (err) reject(err);
-        else resolve();
-      });
-    });
-  }
-
-  // NOTE: 파일을 읽어서 내용을 변경하고 다시 쓰는 함수입니다.
-  private async changeFile(
-    destFilePath: string,
-    changeFunc: (data: string) => string,
-  ): Promise<void> {
-    await new Promise<void>((resolve, reject) => {
-      fs.readFile(destFilePath, "utf-8", async (err, data) => {
-        if (err) reject(err);
-        await this.changeWord(destFilePath, changeFunc, data);
-        resolve();
-      });
-    });
-  }
-
-  // NOTE: package.json 파일을 읽어서 name과 version을 변경합니다.
-  private async changePackageJsonFile(
-    name: string,
-    version: string,
-  ): Promise<void> {
-    const destinationPackageJson = path.resolve(
-      __dirname,
-      `../../apps/${name}/package.json`,
-    );
-    await this.changeFile(destinationPackageJson, (data) =>
-      data.replace(/1name1/g, name),
-    );
-    await this.changeFile(destinationPackageJson, (data) =>
-      data.replace(/1version1/g, version),
-    );
-  }
-
-  // NOTE: README.md 파일을 읽어서 name을 변경합니다.
-  private async changeReadmeName(name: string): Promise<void> {
-    const destinationReadme = path.resolve(
-      __dirname,
-      `../../apps/${name}/README.md`,
-    );
-    await this.changeFile(destinationReadme, (data) =>
-      data.replace(/1name1/g, name.toUpperCase()),
-    );
-  }
-
-  // NOTE: 사용자가 선택한 템플릿을 복사하고 package.json, README.md 파일을 변경합니다.
-  private async createTemplate(
-    templateFolderName: string,
-    answers: Record<string, string>,
-  ): Promise<void> {
-    this.progressBar.init();
-    const { name, version } = answers;
-
-    await this.copyDir(templateFolderName, name);
-
-    // change package.json package name and version
-    this.loading();
-    await this.changePackageJsonFile(name, version);
-
-    // change name in plugin/i18n
-    this.loading();
-
-    // change name in README.md
-    this.loading();
-    await this.changeReadmeName(name);
-
-    await this.endLoading();
+  // prettier-ignore
+  private logOutro(name: string): void {
+    console.log(colors.cyan('\n/********************************************/'));
+    console.log(colors.cyan('   Project setup is done. 🌞'));
+    console.log(colors.cyan(`   apps/${name} 가 생성되었습니다.`));
+    console.log(colors.cyan('/********************************************/\n'));
+    console.log('  다음 단계:');
+    console.log(colors.gray('    yarn install'));
+    console.log(colors.gray(`    yarn workspace ${name} start:dev\n`));
   }
 }
