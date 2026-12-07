@@ -42,6 +42,8 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: yarn
+      # NOTE: solar CLI 자체도 workspace 라서 실행 전에 설치가 필요하다.
+      - run: yarn install --immutable
       - run: yarn solar --name ci-csr --type csr
       - run: yarn solar --name ci-server --type server
       # 새 workspace 가 추가되므로 lockfile 이 바뀌는 것이 정상
