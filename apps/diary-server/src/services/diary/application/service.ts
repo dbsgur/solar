@@ -28,11 +28,24 @@ export class DiaryService {
 
     async createImages(input: unknown) {
         const diary = this.parse(input);
-        const urls = await Promise.all(
+        // NOTE: 하나가 실패해도 이미 비용이 든 나머지 결과는 돌려준다.
+        const results = await Promise.allSettled(
             Array.from({ length: IMAGE_COUNT }, () =>
                 this.openAIClient.createImage(diary.original),
             ),
         );
-        return urls.filter((url): url is string => Boolean(url));
+        const urls = results.flatMap((result) =>
+            result.status === 'fulfilled' && result.value ? [result.value] : [],
+        );
+        if (urls.length === 0) {
+            const failure = results.find(
+                (result): result is PromiseRejectedResult =>
+                    result.status === 'rejected',
+            );
+            throw (
+                failure?.reason ?? new HttpError(502, 'image generation failed')
+            );
+        }
+        return urls;
     }
 }

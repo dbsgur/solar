@@ -16,6 +16,7 @@ cp apps/1name1/.env.example apps/1name1/.env
 yarn workspace 1name1 start:dev   # ts-node-dev (watch)
 yarn workspace 1name1 build       # tsc -> dist/
 yarn workspace 1name1 start       # node dist/index.js
+yarn workspace 1name1 test        # node:test + fetch 통합 테스트
 yarn workspace 1name1 typecheck
 yarn workspace 1name1 lint
 ```

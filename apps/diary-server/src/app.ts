@@ -5,13 +5,21 @@ import { koaBody } from 'koa-body';
 import KoaRatelimit from 'koa-ratelimit';
 import { config } from './config';
 import {
+    HttpError,
     errorHandlerMiddleware,
     requestLoggerMiddleware,
     uuidMiddleware,
 } from './middlewares';
-import { router } from './routes';
+import { healthRouter, router } from './routes';
 
-export const createApp = () => {
+export interface CreateAppOptions {
+    /** 테스트 등에서 config 값을 덮어쓸 때 사용 */
+    rateLimitPerMinute?: number;
+}
+
+export const createApp = ({
+    rateLimitPerMinute = config.rateLimitPerMinute,
+}: CreateAppOptions = {}) => {
     const app = new Koa();
     // NOTE: 리버스 프록시(nginx 등) 뒤라면 TRUST_PROXY=<프록시 개수> 로 설정한다.
     // maxIpsCount 를 제한해야 클라이언트가 위조한 X-Forwarded-For 로 rate limit 을 우회하지 못한다.
@@ -34,12 +42,19 @@ export const createApp = () => {
             exposeHeaders: ['X-Request-Id'],
         }),
     );
+    // NOTE: 헬스체크(LB / k8s probe)는 rate limit 대상에서 제외한다.
+    app.use(healthRouter.routes());
+
+    // NOTE: memory 드라이버는 IP 별 엔트리를 지우지 않으므로 주기적으로 비운다.
+    // 인스턴스가 여러 대라면 redis 드라이버로 바꿀 것.
+    const rateLimitDb = new Map();
+    setInterval(() => rateLimitDb.clear(), 10 * 60_000).unref();
     app.use(
         KoaRatelimit({
             driver: 'memory',
-            db: new Map(),
+            db: rateLimitDb,
             duration: 60_000,
-            max: config.rateLimitPerMinute,
+            max: rateLimitPerMinute,
             errorMessage: 'I hate you. I shoot solar beam~!☀️☀️☀️☀️',
             // NOTE: throw 해야 error-handler 가 JSON 포맷으로 응답한다.
             throw: true,
@@ -53,7 +68,20 @@ export const createApp = () => {
     );
     // NOTE: multipart(파일 업로드)는 전역으로 켜지 않는다. 필요한 라우트에만
     // koaBody({ multipart: true, formidable: { maxFileSize } }) 를 붙이고 temp 파일을 정리할 것.
-    app.use(koaBody({ jsonLimit: '1mb', formLimit: '1mb', textLimit: '1mb' }));
+    app.use(
+        koaBody({
+            jsonLimit: '1mb',
+            formLimit: '1mb',
+            textLimit: '1mb',
+            // NOTE: 깨진 JSON 등 파싱 실패는 클라이언트 잘못이므로 400 으로 응답한다.
+            onError: (error) => {
+                throw new HttpError(
+                    400,
+                    `Invalid request body: ${error.message}`,
+                );
+            },
+        }),
+    );
     app.use(router.routes());
     app.use(router.allowedMethods());
 

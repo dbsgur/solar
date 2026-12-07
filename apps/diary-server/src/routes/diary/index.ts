@@ -1,5 +1,7 @@
 import Router from '@koa/router';
+import KoaRatelimit from 'koa-ratelimit';
 import { Container } from 'typedi';
+import { config } from '../../config';
 import { TextStyle } from '../../libs/openai';
 import { DiaryService } from '../../services/diary/application/service';
 
@@ -24,8 +26,21 @@ router.post('/speech', async (ctx) => {
     ctx.body = await Container.get(DiaryService).createSpeech(diary);
 });
 
+// NOTE: 이미지 생성은 요청당 DALL·E 3회라 전역 제한과 별도로 더 낮게 제한한다.
+const imageRateLimitDb = new Map();
+setInterval(() => imageRateLimitDb.clear(), 10 * 60_000).unref();
+const imageRateLimit = KoaRatelimit({
+    driver: 'memory',
+    db: imageRateLimitDb,
+    duration: 60_000,
+    max: config.imageRateLimitPerMinute,
+    throw: true,
+    errorMessage: 'Too many image requests',
+    id: (ctx) => `images:${ctx.ip}`,
+});
+
 /** POST /diary/images { diary } -> { data: string[] } */
-router.post('/images', async (ctx) => {
+router.post('/images', imageRateLimit, async (ctx) => {
     const { diary } = body(ctx);
     ctx.status = 201;
     ctx.body = { data: await Container.get(DiaryService).createImages(diary) };

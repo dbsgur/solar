@@ -47,7 +47,7 @@ Next.js 를 쓰자. 😁 (`create-next-app` 안내만 출력)
 
 ```shell
 yarn workspace solar typecheck
-yarn workspace solar test    # node:test (args 파싱 / 검증)
+yarn workspace solar test    # node:test (args 파싱 / 검증, PackageBuilder)
 ```
 
 템플릿을 고친 뒤에는 실제로 하나 만들어서 확인하는 게 제일 확실하다. (CI 의 `scaffold` job 이 같은 일을 한다)

@@ -29,7 +29,8 @@ module.exports = (_env, argv = {}) => {
         {
           test: /\.(ts|tsx)$/,
           exclude: /node_modules/,
-          use: { loader: require.resolve('ts-loader') },
+          // NOTE: 타입 검사는 `yarn typecheck` (CI) 가 담당하므로 빌드는 트랜스파일만 한다.
+          use: { loader: require.resolve('ts-loader'), options: { transpileOnly: true } },
         },
         {
           test: /\.css$/,

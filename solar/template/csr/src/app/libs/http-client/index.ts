@@ -22,7 +22,8 @@ class HttpClient {
       if (this.authorization) {
         config.headers.Authorization = this.authorization;
       }
-      config.headers['x-commit-hash'] = __COMMIT_HASH__;
+      // NOTE: 커스텀 헤더(x-commit-hash 등)는 모든 cross-origin GET 에 CORS preflight 를 유발한다.
+      // 필요하면 여기서 추가: config.headers['x-commit-hash'] = __COMMIT_HASH__;
       return config;
     });
 
@@ -47,6 +48,12 @@ class HttpClient {
 
   setAuthorization(authorization: string) {
     this.authorization = authorization;
+  }
+
+  /** `{ data }` envelope 이 없는 응답(text, 외부 API 등)용. 응답 body 를 그대로 반환한다. */
+  async raw<T>(config: AxiosRequestConfig): Promise<T> {
+    const res = await this.httpInstance.request<T>(config);
+    return res.data;
   }
 
   async get<T>(url: string, config?: AxiosRequestConfig): Promise<T> {

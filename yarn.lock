@@ -2951,6 +2951,7 @@ __metadata:
     openai: "npm:^4.29.2"
     prettier: "npm:^3.2.5"
     reflect-metadata: "npm:^0.2.1"
+    ts-node: "npm:^10.9.2"
     ts-node-dev: "npm:^2.0.0"
     typedi: "npm:^0.10.0"
     typescript: "npm:^5.3.3"
