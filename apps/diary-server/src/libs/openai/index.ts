@@ -19,7 +19,12 @@ export class OpenAIClient {
             throw new HttpError(503, 'OPENAI_API_KEY is not configured');
         }
         if (!this._client) {
-            this._client = new OpenAI({ apiKey: config.openai.apiKey });
+            // NOTE: SDK 기본값은 timeout 10분 + 재시도 2회라 요청이 오래 매달리고 비용이 늘어난다.
+            this._client = new OpenAI({
+                apiKey: config.openai.apiKey,
+                timeout: 60_000,
+                maxRetries: 1,
+            });
         }
         return this._client;
     }

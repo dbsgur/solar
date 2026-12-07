@@ -1,0 +1,89 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, it } from 'node:test';
+import { PackageBuilder } from '../prompt/PackageBuilder';
+
+let root: string;
+let templateRoot: string;
+let appsRoot: string;
+
+const write = async (file: string, content: string) => {
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  await fs.writeFile(file, content);
+};
+const exists = (file: string) =>
+  fs.access(file).then(
+    () => true,
+    () => false,
+  );
+
+beforeEach(async () => {
+  root = await fs.mkdtemp(path.join(os.tmpdir(), 'solar-test-'));
+  templateRoot = path.join(root, 'template');
+  appsRoot = path.join(root, 'apps');
+  const csr = path.join(templateRoot, 'csr');
+  await write(path.join(csr, 'package.json'), '{"name":"1name1","version":"1version1"}');
+  await write(path.join(csr, 'README.md'), '# 1name1');
+  await write(path.join(csr, 'src/index.html'), '<title>1name1</title>');
+  await write(path.join(csr, 'src/logo.png'), '1name1-binary');
+  await write(path.join(csr, '.env.example'), 'APP=1name1');
+  // 템플릿에 남아있을 수 있는 로컬 흔적: 복사되면 안 된다.
+  await write(path.join(csr, 'node_modules/x/index.js'), '');
+  await write(path.join(csr, 'dist/main.js'), '');
+  await write(path.join(csr, '.env'), 'SECRET=1');
+  await write(path.join(csr, 'yarn.lock'), '');
+  await fs.mkdir(appsRoot);
+});
+
+afterEach(async () => {
+  await fs.rm(root, { recursive: true, force: true });
+});
+
+const builder = () => new PackageBuilder({ templateRoot, appsRoot, silent: true });
+
+describe('PackageBuilder', () => {
+  it('copies the template and replaces placeholders in text files', async () => {
+    const dest = await builder().create('csr', { name: 'my-app', version: '2.0.0' });
+    assert.equal(dest, path.join(appsRoot, 'my-app'));
+    const pkg = JSON.parse(await fs.readFile(path.join(dest, 'package.json'), 'utf-8'));
+    assert.deepEqual(pkg, { name: 'my-app', version: '2.0.0' });
+    assert.equal(await fs.readFile(path.join(dest, 'README.md'), 'utf-8'), '# my-app');
+    assert.equal(
+      await fs.readFile(path.join(dest, 'src/index.html'), 'utf-8'),
+      '<title>my-app</title>',
+    );
+    assert.equal(await fs.readFile(path.join(dest, '.env.example'), 'utf-8'), 'APP=my-app');
+    // 바이너리(확장자 기준)는 건드리지 않는다.
+    assert.equal(await fs.readFile(path.join(dest, 'src/logo.png'), 'utf-8'), '1name1-binary');
+  });
+
+  it('skips local artifacts and secrets', async () => {
+    const dest = await builder().create('csr', { name: 'my-app', version: '1.0.0' });
+    for (const ignored of ['node_modules', 'dist', '.env', 'yarn.lock']) {
+      assert.equal(await exists(path.join(dest, ignored)), false, ignored);
+    }
+  });
+
+  it('refuses to overwrite an existing app', async () => {
+    await write(path.join(appsRoot, 'taken/keep.txt'), 'original');
+    await assert.rejects(builder().create('csr', { name: 'taken', version: '1.0.0' }), /이미 존재/);
+    assert.equal(await fs.readFile(path.join(appsRoot, 'taken/keep.txt'), 'utf-8'), 'original');
+  });
+
+  it('rejects reserved names', async () => {
+    await assert.rejects(builder().create('csr', { name: 'solar', version: '1.0.0' }), /예약된/);
+  });
+
+  it('removes the half-created folder when something fails', async () => {
+    // server 템플릿이 없으므로 복사 단계에서 실패한다.
+    await assert.rejects(builder().create('server', { name: 'broken', version: '1.0.0' }));
+    assert.equal(await exists(path.join(appsRoot, 'broken')), false);
+  });
+
+  it('build() ignores SSR without creating anything', async () => {
+    await builder().build({ name: 'next-app', version: '1.0.0', renderType: 'SSR' });
+    assert.deepEqual(await fs.readdir(appsRoot), []);
+  });
+});

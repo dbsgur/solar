@@ -7,8 +7,19 @@ import { ProgressBar } from './ProgressBar';
 
 type TemplateName = 'csr' | 'server';
 
-const TEMPLATE_ROOT = path.resolve(__dirname, '../template');
-const APPS_ROOT = path.resolve(__dirname, '../../apps');
+const DEFAULT_ROOTS = {
+  templateRoot: path.resolve(__dirname, '../template'),
+  appsRoot: path.resolve(__dirname, '../../apps'),
+};
+
+export interface PackageBuilderOptions {
+  /** template/{csr,server} 가 있는 폴더 (테스트에서 교체) */
+  templateRoot?: string;
+  /** 앱이 생성될 폴더 (테스트에서 temp 폴더로 교체) */
+  appsRoot?: string;
+  /** 진행률 / 안내 메시지 출력 여부 */
+  silent?: boolean;
+}
 
 // NOTE: 템플릿 안에 로컬 설치 흔적이 있더라도 생성될 앱에는 복사하지 않는다.
 const IGNORED = new Set([
@@ -36,6 +47,11 @@ const TEXT_EXTENSIONS = new Set([
   '.js',
   '.css',
   '.example',
+  '.yml',
+  '.yaml',
+  '.mjs',
+  '.cjs',
+  '.txt',
 ]);
 
 async function listFiles(dir: string): Promise<string[]> {
@@ -52,16 +68,33 @@ async function listFiles(dir: string): Promise<string[]> {
 export class PackageBuilder {
   private progressBar = new ProgressBar();
 
+  private readonly templateRoot: string;
+
+  private readonly appsRoot: string;
+
+  private readonly silent: boolean;
+
+  constructor({
+    templateRoot = DEFAULT_ROOTS.templateRoot,
+    appsRoot = DEFAULT_ROOTS.appsRoot,
+    silent = false,
+  }: PackageBuilderOptions = {}) {
+    this.templateRoot = templateRoot;
+    this.appsRoot = appsRoot;
+    this.silent = silent;
+  }
+
   async build(answers: Answers): Promise<void> {
     const { renderType, name } = answers;
     switch (renderType) {
       case 'CSR':
-        await this.createTemplate('csr', answers);
+        await this.create('csr', answers);
         break;
       case 'SERVER':
-        await this.createTemplate('server', answers);
+        await this.create('server', answers);
         break;
       case 'SSR':
+        if (this.silent) return;
         console.log(
           colors.yellow("\nSSR은 Next.js를 쓰세요. I don't make it better than NEXT.JS. 😁"),
         );
@@ -70,12 +103,13 @@ export class PackageBuilder {
       default:
         throw new Error(`알 수 없는 renderType: ${renderType}`);
     }
-    this.logOutro(name);
+    if (!this.silent) this.logOutro(name);
   }
 
-  private async createTemplate(template: TemplateName, { name, version }: Answers): Promise<void> {
-    const src = path.join(TEMPLATE_ROOT, template);
-    const dest = path.join(APPS_ROOT, name);
+  /** 템플릿을 appsRoot/<name> 으로 복사하고 placeholder 를 치환한다. 생성된 경로를 반환한다. */
+  async create(template: TemplateName, { name, version }: Answers): Promise<string> {
+    const src = path.join(this.templateRoot, template);
+    const dest = path.join(this.appsRoot, name);
 
     if (RESERVED_NAMES.has(name)) {
       throw new Error(`"${name}" 은(는) 예약된 이름입니다. 다른 이름을 사용해주세요.`);
@@ -84,14 +118,17 @@ export class PackageBuilder {
       throw new Error(`apps/${name} 폴더가 이미 존재합니다. 다른 이름을 사용해주세요.`);
     }
 
-    this.progressBar.init();
+    const progress = (value: number) => {
+      if (!this.silent) this.progressBar.update(value);
+    };
+    progress(0);
     try {
       await fsExtra.copy(src, dest, {
         overwrite: false,
         errorOnExist: true,
         filter: (file) => !IGNORED.has(path.basename(file)),
       });
-      this.progressBar.update(50);
+      progress(50);
 
       const files = (await listFiles(dest)).filter((file) =>
         TEXT_EXTENSIONS.has(path.extname(file)),
@@ -103,7 +140,8 @@ export class PackageBuilder {
           ),
         ),
       );
-      this.progressBar.done();
+      if (!this.silent) this.progressBar.done();
+      return dest;
     } catch (error) {
       // NOTE: 중간에 실패하면 반쯤 만들어진 폴더를 남기지 않는다.
       await fsExtra.remove(dest);

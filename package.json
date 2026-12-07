@@ -23,7 +23,8 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "format": "prettier --write \"**/*.{ts,tsx,js,json,md}\"",
-    "postinstall": "husky"
+    "postinstall": "husky",
+    "check:drift": "node scripts/check-template-drift.mjs"
   },
   "devDependencies": {
     "@types/node": "^20.11.20",

@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
   pull_request:
 
 concurrency:
@@ -14,11 +14,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # NOTE: setup-node 의 yarn 캐시가 yarn 4 를 인식하도록 corepack 을 먼저 켠다.
+      - run: corepack enable
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-      - run: corepack enable
+          cache: yarn
+      - uses: actions/cache@v4
+        with:
+          path: node_modules/.cache/turbo
+          key: turbo-${{ runner.os }}-${{ github.sha }}
+          restore-keys: turbo-${{ runner.os }}-
       - run: yarn install --immutable
+      - run: yarn check:drift
       - run: yarn typecheck
       - run: yarn lint
       - run: yarn test
@@ -27,19 +35,19 @@ jobs:
   scaffold:
     # NOTE: 템플릿이 실제로 동작하는 앱을 만들어내는지 검증한다.
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        type: [csr, server]
     steps:
       - uses: actions/checkout@v4
+      - run: corepack enable
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-      - run: corepack enable
-      - run: yarn install --immutable
-      - run: yarn solar --name ci-${{ matrix.type }} --type ${{ matrix.type }}
+          cache: yarn
+      - run: yarn solar --name ci-csr --type csr
+      - run: yarn solar --name ci-server --type server
       # 새 workspace 가 추가되므로 lockfile 이 바뀌는 것이 정상
       - run: yarn install --no-immutable
-      - run: yarn workspace ci-${{ matrix.type }} typecheck
-      - run: yarn workspace ci-${{ matrix.type }} lint
-      - run: yarn workspace ci-${{ matrix.type }} build
+      - run: yarn turbo run typecheck lint test build --filter=ci-csr --filter=ci-server
+      - name: Smoke test (server)
+        run: |
+          PORT=4000 yarn workspace ci-server start &
+          curl --silent --fail --retry 10 --retry-connrefused --retry-delay 1 http://localhost:4000/health

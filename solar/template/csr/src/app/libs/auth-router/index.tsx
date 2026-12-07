@@ -4,7 +4,9 @@ import { ROUTE_ROOT } from '~routes/const';
 
 /**
  * 로그인이 필요한 라우트. 인증 정보가 없으면 ROUTE_ROOT(또는 로그인 페이지)로 보낸다.
- * TODO: 실제 인증 로직(useUser 등)으로 교체
+ *
+ * ⚠️ STUB: httpClient 의 토큰은 메모리에만 있어서 새로고침하면 사라지고, 값이 바뀌어도 리렌더되지 않는다.
+ * TODO: 토큰을 storage 에 저장하고 구독 가능한 상태(useUser / context 등)로 교체
  */
 function AuthorizedRoute() {
   const location = useLocation();

@@ -19,6 +19,10 @@ export const config = {
         .filter(Boolean),
     // NOTE: OpenAI 호출은 유료이므로 기본 제한을 낮게 둔다.
     rateLimitPerMinute: toNumber(process.env.RATE_LIMIT_PER_MINUTE, 30),
+    imageRateLimitPerMinute: toNumber(
+        process.env.IMAGE_RATE_LIMIT_PER_MINUTE,
+        3,
+    ),
     openai: {
         apiKey: process.env.OPENAI_API_KEY ?? '',
         chatModel: process.env.OPENAI_CHAT_MODEL ?? 'gpt-4o-mini',

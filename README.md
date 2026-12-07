@@ -136,19 +136,33 @@ src/
 - 404 / 405 / 429 까지 모두 JSON 에러. 외부 SDK 에러의 status 는 믿지 않고 `502` 로 바꿔서 내부 정보 노출을 막음
 - `NODE_ENV=production` 에서는 5xx 메시지 숨김, `CORS_ORIGIN` 미설정 시 cross-origin 차단
 - `X-Forwarded-For` 는 `TRUST_PROXY=<프록시 개수>` 를 설정했을 때만 신뢰 (rate limit 우회 방지)
+- `/health`, `/ping` 은 rate limit 제외 (LB / probe 용), 깨진 JSON body 는 `400`
 - multipart(파일 업로드)는 전역으로 꺼져 있고, 필요한 라우트에만 켜도록 되어 있음
 
 ## 🧰 Root scripts
 
-| 명령             | 설명                                |
-| ---------------- | ----------------------------------- |
-| `yarn solar`     | 앱 생성기                           |
-| `yarn dev`       | 모든 앱 `start:dev` (turbo)         |
-| `yarn build`     | 전체 빌드 (패키지 → 앱 순서)        |
-| `yarn typecheck` | 전체 `tsc --noEmit`                 |
-| `yarn lint`      | 전체 ESLint                         |
-| `yarn test`      | 테스트 (현재 solar CLI 단위 테스트) |
-| `yarn format`    | Prettier                            |
+| 명령               | 설명                                           |
+| ------------------ | ---------------------------------------------- |
+| `yarn solar`       | 앱 생성기                                      |
+| `yarn dev`         | 모든 앱 `start:dev` (turbo)                    |
+| `yarn build`       | 전체 빌드 (패키지 → 앱 순서)                   |
+| `yarn typecheck`   | 전체 `tsc --noEmit`                            |
+| `yarn lint`        | 전체 ESLint (패키지 / CLI 는 Prettier check)   |
+| `yarn test`        | 전체 테스트 (`node:test`, 아래 표 참고)        |
+| `yarn check:drift` | 템플릿 ↔ 예제 앱(diary) 공용 파일 동기화 검사 |
+| `yarn format`      | Prettier                                       |
+
+### 🧪 Tests
+
+추가 의존성 없이 `node:test` + `ts-node` 로 돌린다.
+
+| 대상           | 내용                                                                                                              |
+| -------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `solar`        | 인자 파싱 / 검증, `PackageBuilder` (temp 폴더에 생성 → placeholder 치환, 무시 파일, 덮어쓰기 방지, 롤백)          |
+| SERVER 템플릿  | `createApp().listen(0)` + `fetch` 통합 테스트 (health, JSON 404/405/429, 깨진 JSON 400, request-id, example CRUD) |
+| `diary-server` | 입력 검증, OpenAI 키 없을 때 503 (실제 OpenAI 호출 없음)                                                          |
+| `@solar/date`  | 호스트 TZ 4종 × 대상 TZ 6종 × 2024년 전체 날짜로 `startOfDay` / `endOfDay` DST 검증 + 달력 연산                   |
+| `@solar/utils` | `stripUndefined`, `conversionRate`, `isEqual`, `strippedUnchanged`                                                |
 
 커밋 시 husky 가 `lint-staged` 를 실행한다 (`apps/**` 는 ESLint `--fix`, 나머지는 Prettier).
 
@@ -156,8 +170,8 @@ src/
 
 `.github/workflows/ci.yml`
 
-1. `yarn install --immutable` → `typecheck` → `lint` → `test` → `build`
-2. **scaffold 검증**: `csr`, `server` 템플릿으로 실제 앱을 생성하고 `typecheck` / `lint` / `build` 까지 통과하는지 확인
+1. **check**: `yarn install --immutable` → `check:drift` → `typecheck` → `lint` → `test` → `build` (yarn / turbo 캐시)
+2. **scaffold**: `csr`, `server` 템플릿으로 실제 앱을 생성해서 `typecheck` / `lint` / `test` / `build` 후, 서버를 띄워 `/health` smoke test
 
 ## 📝 TODO
 
@@ -167,3 +181,6 @@ src/
   - 프로젝트가 많아져 관리가 복잡해지면 그때 나눈다.
 - SSR 템플릿 (지금은 Next.js 안내만 출력)
 - 생성 시 dev server 포트 자동 할당 (지금은 CSR 3000 / SERVER 4000 고정, `PORT` 로 변경 가능)
+- SERVER 템플릿 Dockerfile (`turbo prune <app> --docker` + multi-stage)
+- 실제 인증 (지금 `AuthorizedRoute` / `httpClient` 토큰은 메모리에만 있는 stub)
+- ESLint type-checked 규칙 (`no-floating-promises` 등)
