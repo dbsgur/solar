@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
 import { Server } from 'node:http';
 import { AddressInfo } from 'node:net';
-import { after, before, describe, it } from 'node:test';
+import { after, afterEach, before, describe, it } from 'node:test';
+import OpenAI from 'openai';
+import { Container } from 'typedi';
 import { createApp } from '../src/app';
+import { OpenAIClient, toHttpError } from '../src/libs/openai';
+import { HttpError } from '../src/middlewares';
 
 // NOTE: test 스크립트가 OPENAI_API_KEY= 로 실행하므로 .env 에 키가 있어도 실제 OpenAI 를 호출하지 않는다.
 // (dotenv 는 이미 설정된 환경변수를 덮어쓰지 않음)
@@ -68,5 +72,69 @@ describe('diary-server', () => {
             (await json(res)).error?.message,
             'OPENAI_API_KEY is not configured',
         );
+    });
+});
+
+describe('diary input', () => {
+    it('rejects an unknown style instead of silently using poem', async () => {
+        const res = await postJson(
+            '/diary/chat',
+            JSON.stringify({ diary: 'hi', style: 'song' }),
+        );
+        assert.equal(res.status, 400);
+    });
+});
+
+describe('OpenAI errors', () => {
+    afterEach(() => {
+        Container.reset();
+    });
+
+    it('maps SDK errors to safe HttpErrors', () => {
+        const timeout = toHttpError(new OpenAI.APIConnectionTimeoutError());
+        assert.ok(timeout instanceof HttpError && timeout.status === 504);
+        const down = toHttpError(
+            new OpenAI.APIConnectionError({ message: 'Connection error.' }),
+        );
+        assert.ok(down instanceof HttpError && down.status === 502);
+        const policy = toHttpError(
+            OpenAI.APIError.generate(
+                400,
+                { error: { code: 'content_policy_violation' } },
+                'Your request was rejected',
+                {},
+            ),
+        );
+        assert.ok(policy instanceof HttpError && policy.status === 422);
+        const other = new Error('boom');
+        assert.equal(toHttpError(other), other);
+    });
+
+    it('logs partial image failures but still returns the successful ones', async () => {
+        let call = 0;
+        Container.set(OpenAIClient, {
+            createImage: async () => {
+                call += 1;
+                if (call === 1) throw new Error('upstream failed');
+                return `https://img/${call}`;
+            },
+        } as unknown as OpenAIClient);
+        const warned: unknown[] = [];
+        const original = console.warn;
+        console.warn = (...args: unknown[]) => warned.push(args);
+        try {
+            const res = await postJson(
+                '/diary/images',
+                JSON.stringify({ diary: 'hi' }),
+            );
+            assert.equal(res.status, 201);
+            assert.deepEqual((await json(res)).data, [
+                'https://img/2',
+                'https://img/3',
+            ]);
+        } finally {
+            console.warn = original;
+        }
+        assert.equal(warned.length, 1);
     });
 });

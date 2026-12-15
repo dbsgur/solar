@@ -50,3 +50,16 @@ describe('sleep', () => {
     assert.ok(Date.now() - start >= 15);
   });
 });
+
+describe('isEqual edge cases', () => {
+  it('compares sparse arrays, -0, invalid dates and null-prototype objects by value', () => {
+    // eslint-disable-next-line no-sparse-arrays
+    assert.equal(isEqual([, 1], [2, 1]), false);
+    assert.equal(isEqual(0, -0), true);
+    assert.equal(isEqual(NaN, NaN), true);
+    assert.equal(isEqual(new Date(NaN), new Date(NaN)), true);
+    const bare = Object.assign(Object.create(null), { a: 1 });
+    assert.equal(isEqual(bare, { a: 1 }), true);
+    assert.deepEqual(strippedUnchanged({ n: 0 }, { n: -0 }), {});
+  });
+});

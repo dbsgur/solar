@@ -10,7 +10,7 @@
     "solar"
   ],
   "engines": {
-    "node": ">=20",
+    "node": ">=24",
     "npm": "please-use-yarn",
     "yarn": ">= 4.1.0"
   },
@@ -27,12 +27,12 @@
     "check:drift": "node scripts/check-template-drift.mjs"
   },
   "devDependencies": {
-    "@types/node": "^20.11.20",
+    "@types/node": "^24.10.0",
     "husky": "^9.0.11",
     "lint-staged": "^15.2.2",
     "prettier": "^3.2.5",
     "ts-node": "^10.9.2",
     "turbo": "^1.12.4",
-    "typescript": "^5.3.3"
+    "typescript": "^5.9.3"
   }
 }

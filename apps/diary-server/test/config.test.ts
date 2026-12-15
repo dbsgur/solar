@@ -10,7 +10,13 @@ describe('config', () => {
         const config = loadConfig({});
         assert.equal(config.port, 4000);
         assert.equal(config.trustProxy, 0);
-        assert.equal(config.isProduction, false);
+        // NOTE: NODE_ENV 가 없으면 production 처럼 안전하게 (에러 메시지 숨김 / CORS 차단)
+        assert.equal(config.isProduction, true);
+        assert.equal(loadConfig({ NODE_ENV: 'staging' }).isProduction, true);
+        assert.equal(
+            loadConfig({ NODE_ENV: 'development' }).isProduction,
+            false,
+        );
         assert.deepEqual(config.corsOrigins, []);
         assert.equal(config.commitHash, 'local');
     });

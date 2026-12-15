@@ -3,6 +3,7 @@ import KoaRatelimit from 'koa-ratelimit';
 import { Container } from 'typedi';
 import { config } from '../../config';
 import { TextStyle } from '../../libs/openai';
+import { HttpError } from '../../middlewares';
 import { DiaryService } from '../../services/diary/application/service';
 
 const router = new Router({ prefix: '/diary' });
@@ -13,7 +14,10 @@ const body = (ctx: { request: { body?: unknown } }) =>
 /** POST /diary/chat { diary, style?: 'poem' | 'rap' } -> { data: string } */
 router.post('/chat', async (ctx) => {
     const { diary, style } = body(ctx);
-    const textStyle: TextStyle = style === 'rap' ? 'rap' : 'poem';
+    if (style !== undefined && style !== 'poem' && style !== 'rap') {
+        throw new HttpError(400, "style must be 'poem' or 'rap'");
+    }
+    const textStyle: TextStyle = style ?? 'poem';
     ctx.body = {
         data: await Container.get(DiaryService).createText(textStyle, diary),
     };

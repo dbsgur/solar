@@ -1,11 +1,12 @@
 {
   "$schema": "https://turbo.build/schema.json",
+  "globalDependencies": ["server-config.json", "client-config.json", ".prettierrc.js"],
   "pipeline": {
     "build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**"],
-      "env": ["API_HOST", "COMMIT_HASH", "NODE_ENV"],
-      "dotEnv": [".env"]
+      "outputs": ["dist/**", ".next/**", "!.next/cache/**"],
+      "env": ["API_HOST", "API_URL", "COMMIT_HASH", "NODE_ENV"],
+      "dotEnv": [".env.production.local", ".env.local", ".env.production", ".env"]
     },
     "start": {
       "dependsOn": ["build"],

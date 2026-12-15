@@ -18,15 +18,23 @@ export function conversionRate(numerator: number, denominator: number): string {
   return fixed === '-0.00' ? '0.00' : fixed;
 }
 
-/** Date 는 시각으로, 배열 / plain object 는 값(재귀)으로 비교한다. */
+/** Date 는 시각으로, 배열 / plain object 는 값(재귀)으로 비교한다. (0 과 -0, NaN 과 NaN 은 같다고 본다) */
 export function isEqual(a: unknown, b: unknown): boolean {
-  if (Object.is(a, b)) return true;
-  if (a instanceof Date && b instanceof Date) return a.getTime() === b.getTime();
+  if (a === b || Object.is(a, b)) return true;
+  if (a instanceof Date && b instanceof Date) return Object.is(a.getTime(), b.getTime());
   if (Array.isArray(a) && Array.isArray(b)) {
-    return a.length === b.length && a.every((value, i) => isEqual(value, b[i]));
+    if (a.length !== b.length) return false;
+    // NOTE: every 는 빈 칸(sparse)을 건너뛰므로 인덱스로 직접 비교한다.
+    for (let i = 0; i < a.length; i += 1) {
+      if (i in a !== i in b || !isEqual(a[i], b[i])) return false;
+    }
+    return true;
   }
-  const isPlain = (v: unknown): v is Record<string, unknown> =>
-    typeof v === 'object' && v !== null && Object.getPrototypeOf(v) === Object.prototype;
+  const isPlain = (v: unknown): v is Record<string, unknown> => {
+    if (typeof v !== 'object' || v === null) return false;
+    const proto = Object.getPrototypeOf(v);
+    return proto === Object.prototype || proto === null;
+  };
   if (isPlain(a) && isPlain(b)) {
     const keys = Object.keys(a);
     return (

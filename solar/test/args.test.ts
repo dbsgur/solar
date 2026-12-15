@@ -41,9 +41,22 @@ describe('normalizeAnswer', () => {
 
   it('validates the name (no scope / path / uppercase)', () => {
     assert.equal(normalizeAnswer(byKey('name'), 'my-app'), 'my-app');
-    ['@scope/x', '../x', 'MyApp', ''].forEach((bad) =>
-      assert.throws(() => normalizeAnswer(byKey('name'), bad), Error, bad),
+    ['my.app', 'a_b', 'web2', 'my--app'].forEach((good) =>
+      assert.equal(normalizeAnswer(byKey('name'), good), good),
     );
+    // 경로 / 대문자 / 끝이나 연속된 구분자 / ~ (Docker 이미지명 불가) / 너무 긴 이름
+    [
+      '@scope/x',
+      '../x',
+      'MyApp',
+      '',
+      'a.',
+      'my-app-',
+      'a..b',
+      'x~y',
+      '-a',
+      'a'.repeat(215),
+    ].forEach((bad) => assert.throws(() => normalizeAnswer(byKey('name'), bad), Error, bad));
   });
 
   it('uses the default version only when empty', () => {

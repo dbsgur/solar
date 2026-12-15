@@ -6,39 +6,42 @@ on:
   pull_request:
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # NOTE: PR 은 새 커밋이 오면 이전 실행을 취소한다.
+  #       main / develop push 는 커밋마다 group 을 달리해서 연달아 머지돼도 각각 끝까지 돈다.
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: true
 
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # NOTE: setup-node 의 yarn 캐시가 yarn 4 를 인식하도록 corepack 을 먼저 켠다.
       - run: corepack enable
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: yarn
-      - uses: actions/cache@v4
+      - run: yarn install --immutable
+      # NOTE: 기본 위치(node_modules/.cache/turbo)는 yarn install 에 지워지므로 따로 둔다.
+      - uses: actions/cache@v6
         with:
-          path: node_modules/.cache/turbo
+          path: .turbo/cache
           key: turbo-${{ runner.os }}-${{ github.sha }}
           restore-keys: turbo-${{ runner.os }}-
-      - run: yarn install --immutable
       - run: yarn check:drift
-      - run: yarn typecheck
-      - run: yarn lint
-      - run: yarn test
-      - run: yarn build
+      - run: yarn typecheck --cache-dir=.turbo/cache
+      - run: yarn lint --cache-dir=.turbo/cache
+      - run: yarn test --cache-dir=.turbo/cache
+      - run: yarn build --cache-dir=.turbo/cache
 
   scaffold:
     # NOTE: 템플릿이 실제로 동작하는 앱을 만들어내는지 검증한다.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: corepack enable
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: yarn
@@ -46,17 +49,27 @@ jobs:
       - run: yarn install --immutable
       - run: yarn solar --name ci-csr --type csr
       - run: yarn solar --name ci-server --type server
+      - run: yarn solar --name ci-ssr --type ssr
       # 새 workspace 가 추가되므로 lockfile 이 바뀌는 것이 정상
       - run: yarn install --no-immutable
-      - run: yarn turbo run typecheck lint test build --filter=ci-csr --filter=ci-server
+      - run: yarn turbo run typecheck lint test build --filter=ci-csr --filter=ci-server --filter=ci-ssr
       - name: Smoke test (server)
         run: |
           PORT=4000 yarn workspace ci-server start &
           curl --silent --fail --retry 10 --retry-all-errors --retry-delay 1 http://localhost:4000/health
+      - name: Smoke test (ssr)
+        run: |
+          # NOTE: SSR 페이지가 서버에서 API /health 를 받아 렌더링하는지까지 확인한다.
+          PORT=4200 yarn workspace ci-server start &
+          PORT=3100 API_URL=http://localhost:4200 yarn workspace ci-ssr start &
+          curl --silent --fail --retry 15 --retry-all-errors --retry-delay 1 http://localhost:4200/health
+          curl --silent --fail --retry 20 --retry-all-errors --retry-delay 1 http://localhost:3100/api/ping
+          curl --silent --fail http://localhost:3100/ | grep -q 'data-state="online"'
       - name: Docker image (server)
         run: |
           docker build -f apps/ci-server/Dockerfile -t ci-server .
-          docker run -d --name ci-server -p 4100:4000 ci-server
+          # NOTE: production 은 AUTH_SECRET 이 없으면 기동하지 않는다. (.env 는 이미지에 안 들어감)
+          docker run -d --name ci-server -p 4100:4000 -e AUTH_SECRET="$(openssl rand -hex 32)" ci-server
           # NOTE: 컨테이너 기동 직후엔 포트 프록시가 빈 응답을 주므로 --retry-all-errors 로 재시도한다.
           curl --silent --fail --retry 15 --retry-all-errors --retry-delay 1 http://localhost:4100/health \
             || { docker logs ci-server; exit 1; }

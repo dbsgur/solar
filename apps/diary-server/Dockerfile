@@ -7,7 +7,7 @@
 # turbo prune 으로 이 앱과 의존하는 workspace 만 남긴 뒤 설치/빌드하고,
 # 실행 이미지에는 production 의존성과 dist 만 담는다.
 
-ARG NODE_VERSION=20
+ARG NODE_VERSION=24.22.1
 ARG TURBO_VERSION=1.12.4
 
 FROM node:${NODE_VERSION}-alpine AS base

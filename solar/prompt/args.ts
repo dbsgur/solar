@@ -13,7 +13,7 @@ export const HELP = `
 Usage: yarn solar [options]
 
   -n, --name <name>         앱 이름 (apps/<name> 으로 생성)
-  -t, --type <csr|server>   템플릿 종류 (ssr 은 Next.js 안내만 출력)
+  -t, --type <csr|server|ssr>   템플릿 종류 (ssr = Next.js App Router)
   -v, --version <x.y.z>     package.json version (default: 1.0.0)
   -h, --help                도움말
 

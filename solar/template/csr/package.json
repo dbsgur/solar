@@ -17,7 +17,7 @@
     "@mui/icons-material": "^5.15.12",
     "@mui/material": "^5.15.11",
     "@tanstack/react-query": "^5.29.0",
-    "axios": "^1.6.7",
+    "axios": "^1.22.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "react-router-dom": "^6.22.1"
@@ -25,8 +25,8 @@
   "devDependencies": {
     "@types/react": "^18.2.58",
     "@types/react-dom": "^18.2.19",
-    "@typescript-eslint/eslint-plugin": "^7.3.1",
-    "@typescript-eslint/parser": "^7.3.1",
+    "@typescript-eslint/eslint-plugin": "^8.76.0",
+    "@typescript-eslint/parser": "^8.76.0",
     "css-loader": "^6.10.0",
     "dotenv": "^16.4.5",
     "eslint": "^8.57.0",
@@ -44,7 +44,7 @@
     "ts-loader": "^9.5.1",
     "ts-node": "^10.9.2",
     "tsconfig-paths": "^3.15.0",
-    "typescript": "^5.3.3",
+    "typescript": "^5.9.3",
     "webpack": "^5.90.3",
     "webpack-cli": "^5.1.4",
     "webpack-dev-server": "^5.0.2"

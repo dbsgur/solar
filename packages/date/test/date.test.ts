@@ -84,6 +84,30 @@ HOST_ZONES.forEach((hostZone) => {
   });
 });
 
+describe('DST transitions at midnight', () => {
+  // NOTE: 대부분의 지역은 02:00~03:00 에 바뀌지만, 아래 지역은 자정에 바뀐다.
+  const CASES: [string, string, string][] = [
+    // [timezone, 날짜, 그날 시작 시각(현지)] — 자정이 없는 날은 01:00 에 시작
+    ['America/Santiago', '2024-09-08', '01:00:00'],
+    ['America/Havana', '2024-03-10', '01:00:00'],
+    ['America/Sao_Paulo', '2018-11-04', '01:00:00'],
+    ['Atlantic/Azores', '2024-03-31', '01:00:00'],
+    // 자정이 두 번 있는 날은 첫 번째 자정
+    ['Asia/Amman', '2010-10-29', '00:00:00'],
+    ['America/Santiago', '2024-04-07', '00:00:00'],
+  ];
+
+  CASES.forEach(([tz, day, startTime]) => {
+    it(`${tz} ${day} starts at ${startTime} and touches the previous day`, () => {
+      const start = D.startOfDay(day, tz);
+      assert.equal(wallClock(start, tz), `${day} ${startTime}`);
+      assert.equal(wallClock(new Date(start.valueOf() - 1), tz).slice(0, 10), D.addDays(day, -1));
+      // 어제의 끝 + 1ms = 오늘의 시작 (겹치거나 빈 시간이 없음)
+      assert.equal(D.endOfDay(D.addDays(day, -1), tz).valueOf() + 1, start.valueOf());
+    });
+  });
+});
+
 describe('edge cases', () => {
   it('setDate clamps to the month', () => {
     assert.equal(D.setDate('2024-02-10', 31), '2024-02-29');
@@ -94,12 +118,26 @@ describe('edge cases', () => {
   it('date() reads the day from date-time strings too', () => {
     assert.equal(D.date('2024-01-05'), 5);
     assert.equal(D.date('2024-01-05T10:00'), 5);
+    assert.equal(D.date('2024-01-05 10:00'), 5);
   });
 
   it('rejects invalid calendar dates instead of returning "Invalid Date"', () => {
     assert.throws(() => D.addDays('garbage', 1), RangeError);
     assert.throws(() => D.addDays('2024-02-30', 1), RangeError);
     assert.throws(() => D.parse('nope'), RangeError);
+    // 끝에 쓰레기가 붙은 값 / 존재하지 않는 날짜의 date-time
+    assert.throws(() => D.addDays('2024-01-150', 0), RangeError);
+    assert.throws(() => D.addDays('2024-01-15garbage', 0), RangeError);
+    assert.throws(() => D.parse('2024-02-30T00:00:00Z'), RangeError);
+    assert.throws(() => D.parse('2024-13-01T00:00'), RangeError);
+  });
+
+  it('rejects non-integer counts', () => {
+    assert.throws(() => D.addDays('2024-01-15', NaN), RangeError);
+    assert.throws(() => D.addDays('2024-01-15', 1.5), RangeError);
+    assert.throws(() => D.addMonths('2024-01-15', 0.5), RangeError);
+    assert.throws(() => D.add('2024-01-15', Infinity, 'day'), RangeError);
+    assert.throws(() => D.setDate('2024-01-15', NaN), RangeError);
   });
 
   it('nextDayDiff', () => {

@@ -165,6 +165,35 @@ describe('PackageBuilder', () => {
       );
     });
 
+    it('keeps CRLF line endings when filling secrets', async () => {
+      await write(path.join(templateRoot, 'server/.env.example'), 'PORT=4000\r\nAUTH_SECRET=\r\n');
+      const created = await builder().create('server', { name: 'api', version: '1.0.0' });
+      const env = await fs.readFile(path.join(created.path, '.env'), 'utf-8');
+      assert.match(env, /^AUTH_SECRET=[0-9a-f]{64}\r$/m);
+    });
+
+    it('fills an empty AUTH_SECRET= with a random value per app', async () => {
+      await write(
+        path.join(templateRoot, 'server/.env.example'),
+        'PORT=4000\nAUTH_SECRET=\nAPI_SECRET=keep-me\nOAUTH_CLIENT_SECRET=\n',
+      );
+      const a = await builder().create('server', { name: 'api-a', version: '1.0.0' });
+      const b = await builder().create('server', { name: 'api-b', version: '1.0.0' });
+      const envA = await fs.readFile(path.join(a.path, '.env'), 'utf-8');
+      const envB = await fs.readFile(path.join(b.path, '.env'), 'utf-8');
+      const secretA = /^AUTH_SECRET=([0-9a-f]{64})$/m.exec(envA)?.[1];
+      assert.ok(secretA, envA);
+      assert.notEqual(secretA, /^AUTH_SECRET=(.*)$/m.exec(envB)?.[1]);
+      assert.match(envA, /^API_SECRET=keep-me$/m);
+      // 외부에서 발급받는 값은 채우지 않는다.
+      assert.match(envA, /^OAUTH_CLIENT_SECRET=$/m);
+      // .env.example 은 그대로 (git 에 올라가는 파일)
+      assert.match(
+        await fs.readFile(path.join(a.path, '.env.example'), 'utf-8'),
+        /^AUTH_SECRET=$/m,
+      );
+    });
+
     it('does not create .env when the template has no .env.example', async () => {
       await fs.rm(path.join(templateRoot, 'server/.env.example'));
       const created = await builder().create('server', { name: 'api', version: '1.0.0' });
@@ -183,14 +212,32 @@ describe('PackageBuilder', () => {
     await assert.rejects(builder().create('csr', { name: 'solar', version: '1.0.0' }), /예약된/);
   });
 
-  it('removes the half-created folder when something fails', async () => {
-    // server 템플릿이 없으므로 복사 단계에서 실패한다.
-    await assert.rejects(builder().create('server', { name: 'broken', version: '1.0.0' }));
+  it('removes the half-created folder when something fails after copying', async () => {
+    // NOTE: 깨진 심볼릭 링크는 복사는 되지만 placeholder 치환에서 읽다가 실패한다. (복사 "후" 실패)
+    await fs.symlink(path.join(root, 'missing-target'), path.join(templateRoot, 'csr/broken.json'));
+    await assert.rejects(builder().create('csr', { name: 'broken', version: '1.0.0' }), /ENOENT/);
     assert.equal(await exists(path.join(appsRoot, 'broken')), false);
   });
 
-  it('build() ignores SSR without creating anything', async () => {
+  it('rejects invalid names even when create() is called directly', async () => {
+    await assert.rejects(
+      builder().create('csr', { name: '../escaped', version: '1.0.0' }),
+      /쓸 수 없습니다/,
+    );
+    assert.equal(await exists(path.join(appsRoot, '../escaped')), false);
+    await assert.rejects(builder().create('csr', { name: 'con', version: '1.0.0' }), /예약된/);
+  });
+
+  it('build() creates SSR apps from template/ssr', async () => {
+    await write(path.join(templateRoot, 'ssr/package.json'), '{"name":"1name1"}');
+    await write(path.join(templateRoot, 'ssr/.env.example'), 'PORT=3000\nAPI_URL=x\n');
+    // 다른 Next.js 앱이 PORT 없이 3000(next 기본값)을 쓰고 있다.
+    await write(path.join(appsRoot, 'old-next/package.json'), '{"dependencies":{"next":"^16"}}');
     await builder().build({ name: 'next-app', version: '1.0.0', renderType: 'SSR' });
-    assert.deepEqual(await fs.readdir(appsRoot), []);
+    const pkg = JSON.parse(
+      await fs.readFile(path.join(appsRoot, 'next-app/package.json'), 'utf-8'),
+    );
+    assert.equal(pkg.name, 'next-app');
+    assert.match(await fs.readFile(path.join(appsRoot, 'next-app/.env'), 'utf-8'), /^PORT=3001$/m);
   });
 });

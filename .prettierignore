@@ -1,0 +1,10 @@
+# NOTE: prettier 3 는 루트 .gitignore 만 읽으므로 앱 안의 빌드 결과물을 따로 제외한다.
+**/node_modules
+**/dist
+**/.next
+apps/*/out
+**/.turbo
+**/next-env.d.ts
+**/coverage
+# webpack HtmlWebpackPlugin 템플릿: prettier 가 doctype 등을 바꿔버린다.
+**/src/index.html

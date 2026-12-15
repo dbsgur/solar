@@ -4,7 +4,7 @@
   "private": true,
   "license": "MIT",
   "author": "HYEOK",
-  "description": "Interactive scaffolder that generates CSR / SERVER apps into apps/<name>",
+  "description": "Interactive scaffolder that generates CSR / SERVER / SSR apps into apps/<name>",
   "scripts": {
     "solar": "ts-node ./index.ts",
     "typecheck": "tsc --noEmit",
@@ -18,8 +18,8 @@
   },
   "devDependencies": {
     "@types/fs-extra": "^11.0.4",
-    "@types/node": "^20.11.19",
+    "@types/node": "^24.10.0",
     "ts-node": "^10.9.2",
-    "typescript": "^5.3.3"
+    "typescript": "^5.9.3"
   }
 }
