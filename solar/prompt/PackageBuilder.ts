@@ -1,11 +1,23 @@
 import fs from 'fs/promises';
 import path from 'path';
 import colors from 'colors/safe';
+import dotenv from 'dotenv';
 import fsExtra from 'fs-extra';
 import { Answers } from '../types/Prompt';
 import { ProgressBar } from './ProgressBar';
 
 type TemplateName = 'csr' | 'server';
+
+export interface CreatedApp {
+  /** 생성된 앱 폴더 */
+  path: string;
+  /** .env 에 할당한 PORT (템플릿에 .env.example 이 없으면 undefined) */
+  port?: number;
+}
+
+// NOTE: 템플릿별 기본 포트. 이미 다른 앱이 쓰고 있으면 1씩 올린다.
+const DEFAULT_PORTS: Record<TemplateName, number> = { csr: 3000, server: 4000 };
+const PORT_LINE = /^PORT=(\d+)[ \t]*$/m;
 
 const DEFAULT_ROOTS = {
   templateRoot: path.resolve(__dirname, '../template'),
@@ -52,7 +64,38 @@ const TEXT_EXTENSIONS = new Set([
   '.mjs',
   '.cjs',
   '.txt',
+  '.dockerignore',
 ]);
+// NOTE: Dockerfile, Dockerfile.prod 처럼 확장자로 판단할 수 없는 텍스트 파일
+const isTextFile = (file: string) =>
+  path.basename(file).startsWith('Dockerfile') || TEXT_EXTENSIONS.has(path.extname(file));
+
+const readText = (file: string) => fs.readFile(file, 'utf-8').catch(() => undefined);
+
+/** 이미 있는 앱이 dev 에서 뜨는 포트. 알 수 없으면 undefined */
+async function appPort(dir: string): Promise<number | undefined> {
+  for (const file of ['.env', '.env.example']) {
+    const content = await readText(path.join(dir, file));
+    // NOTE: dotenv 와 같은 규칙으로 읽는다. (`export PORT=`, `PORT = 1`, 따옴표, 주석, 마지막 값 우선)
+    const value = content === undefined ? undefined : dotenv.parse(content).PORT?.trim();
+    if (value && /^\d+$/.test(value)) return Number(value);
+  }
+  // PORT 를 안 적은 앱은 코드 기본값(webpack-dev-server 3000 / Koa 템플릿 4000)으로 뜬다.
+  const pkg = await readText(path.join(dir, 'package.json'));
+  if (pkg === undefined) return undefined;
+  try {
+    const { dependencies = {}, devDependencies = {} } = JSON.parse(pkg) as Record<
+      string,
+      Record<string, string> | undefined
+    >;
+    const deps = { ...dependencies, ...devDependencies };
+    if (deps['webpack-dev-server']) return DEFAULT_PORTS.csr;
+    if (deps.koa) return DEFAULT_PORTS.server;
+  } catch {
+    // package.json 이 깨져 있으면 포트를 알 수 없다.
+  }
+  return undefined;
+}
 
 async function listFiles(dir: string): Promise<string[]> {
   const entries = await fs.readdir(dir, { withFileTypes: true });
@@ -86,12 +129,13 @@ export class PackageBuilder {
 
   async build(answers: Answers): Promise<void> {
     const { renderType, name } = answers;
+    let created: CreatedApp;
     switch (renderType) {
       case 'CSR':
-        await this.create('csr', answers);
+        created = await this.create('csr', answers);
         break;
       case 'SERVER':
-        await this.create('server', answers);
+        created = await this.create('server', answers);
         break;
       case 'SSR':
         if (this.silent) return;
@@ -103,11 +147,14 @@ export class PackageBuilder {
       default:
         throw new Error(`알 수 없는 renderType: ${renderType}`);
     }
-    if (!this.silent) this.logOutro(name);
+    if (!this.silent) this.logOutro(name, renderType, created.port);
   }
 
-  /** 템플릿을 appsRoot/<name> 으로 복사하고 placeholder 를 치환한다. 생성된 경로를 반환한다. */
-  async create(template: TemplateName, { name, version }: Answers): Promise<string> {
+  /**
+   * 템플릿을 appsRoot/<name> 으로 복사하고 placeholder 를 치환한다.
+   * .env.example 이 있으면 다른 앱과 겹치지 않는 PORT 로 .env 도 만든다.
+   */
+  async create(template: TemplateName, { name, version }: Answers): Promise<CreatedApp> {
     const src = path.join(this.templateRoot, template);
     const dest = path.join(this.appsRoot, name);
 
@@ -130,9 +177,7 @@ export class PackageBuilder {
       });
       progress(50);
 
-      const files = (await listFiles(dest)).filter((file) =>
-        TEXT_EXTENSIONS.has(path.extname(file)),
-      );
+      const files = (await listFiles(dest)).filter(isTextFile);
       await Promise.all(
         files.map((file) =>
           this.replaceInFile(file, (data) =>
@@ -140,13 +185,56 @@ export class PackageBuilder {
           ),
         ),
       );
+      const port = await this.writeEnv(dest, DEFAULT_PORTS[template], name);
       if (!this.silent) this.progressBar.done();
-      return dest;
+      return { path: dest, port };
     } catch (error) {
       // NOTE: 중간에 실패하면 반쯤 만들어진 폴더를 남기지 않는다.
       await fsExtra.remove(dest);
       throw error;
     }
+  }
+
+  /**
+   * 다른 앱들이 dev 에서 쓰는 PORT 목록.
+   * `.env` -> `.env.example` -> (둘 다 PORT 가 없으면) 템플릿 코드 기본값 순으로 본다.
+   */
+  private async usedPorts(exceptName: string): Promise<Set<number>> {
+    const entries = await fs.readdir(this.appsRoot, { withFileTypes: true }).catch(() => []);
+    const ports = await Promise.all(
+      entries
+        .filter((entry) => entry.name !== exceptName)
+        .map(async (entry) => {
+          const dir = path.join(this.appsRoot, entry.name);
+          // NOTE: 심볼릭 링크로 연결한 앱도 포함한다.
+          const isDir = await fs.stat(dir).then(
+            (stat) => stat.isDirectory(),
+            () => false,
+          );
+          return isDir ? appPort(dir) : undefined;
+        }),
+    );
+    return new Set(ports.filter((port): port is number => port !== undefined));
+  }
+
+  /** .env.example -> .env 복사 + 빈 PORT 할당. 할당한 포트를 반환한다. */
+  private async writeEnv(
+    dest: string,
+    basePort: number,
+    name: string,
+  ): Promise<number | undefined> {
+    const example = await fs
+      .readFile(path.join(dest, '.env.example'), 'utf-8')
+      .catch(() => undefined);
+    if (example === undefined) return undefined;
+    const used = await this.usedPorts(name);
+    let port = basePort;
+    while (used.has(port)) port += 1;
+    const env = PORT_LINE.test(example)
+      ? example.replace(PORT_LINE, `PORT=${port}`)
+      : `${example.replace(/\n?$/, '\n')}PORT=${port}\n`;
+    await fs.writeFile(path.join(dest, '.env'), env, { encoding: 'utf-8', flag: 'wx' });
+    return port;
   }
 
   private async replaceInFile(filePath: string, replacer: (data: string) => string): Promise<void> {
@@ -156,11 +244,15 @@ export class PackageBuilder {
   }
 
   // prettier-ignore
-  private logOutro(name: string): void {
+  private logOutro(name: string, renderType: Answers['renderType'], port?: number): void {
     console.log(colors.cyan('\n/********************************************/'));
     console.log(colors.cyan('   Project setup is done. 🌞'));
     console.log(colors.cyan(`   apps/${name} 가 생성되었습니다.`));
+    if (port) console.log(colors.cyan(`   apps/${name}/.env 를 만들고 PORT=${port} 를 할당했습니다.`));
     console.log(colors.cyan('/********************************************/\n'));
+    // NOTE: PORT 만 자동으로 정하므로, 프론트/서버를 서로 연결하는 값은 직접 맞춰야 한다.
+    if (renderType === 'CSR') console.log(colors.yellow(`  ※ 호출할 API 서버 주소는 apps/${name}/.env 의 API_HOST 에서 바꾸세요.\n`));
+    if (renderType === 'SERVER') console.log(colors.yellow(`  ※ 프론트 주소는 apps/${name}/.env 의 CORS_ORIGIN 에 넣으세요. (비우면 개발 환경에서는 모두 허용)\n`));
     console.log('  다음 단계:');
     console.log(colors.gray('    yarn install'));
     console.log(colors.gray(`    yarn workspace ${name} start:dev\n`));

@@ -7,7 +7,7 @@ Koa + TypeScript + typedi 기반 API 서버 (solar SERVER 템플릿)
 ```shell
 # 레포 루트에서
 yarn install
-cp apps/1name1/.env.example apps/1name1/.env
+# .env 는 yarn solar 가 만들어 둡니다. (다른 앱과 겹치지 않는 PORT 자동 할당)
 ```
 
 ## 🚀 Scripts
@@ -37,14 +37,27 @@ src/
 └── libs/             # 공용 유틸 (password hash 등)
 ```
 
+## 🐳 Docker
+
+레포 루트에서 빌드합니다. (`turbo prune` 으로 이 앱과 의존 workspace 만 추려서 설치)
+
+```shell
+docker build -f apps/1name1/Dockerfile -t 1name1 .
+docker run --rm -p 4000:4000 -e CORS_ORIGIN=https://example.com -e COMMIT_HASH=$(git rev-parse --short HEAD) 1name1
+```
+
+-   실행 이미지는 production 의존성 + `dist` 만 담고 `node` 유저로 실행합니다. `HEALTHCHECK` 는 `/ping`
+-   `.env` 는 이미지에 들어가지 않습니다 (`Dockerfile.dockerignore`, BuildKit 필요 — Docker 23+ 기본). 설정은 `-e` / `--env-file` 로 넘기세요.
+-   graceful shutdown 은 최대 30초를 기다리는데 `docker stop` 기본값은 10초입니다. 긴 요청이 있다면 `docker run --stop-timeout 35` (k8s 는 `terminationGracePeriodSeconds`) 로 맞추세요.
+
 ## 🔌 Endpoints
 
-| Method | Path            | 설명                 |
-| ------ | --------------- | -------------------- |
-| GET    | `/ping`         | `pong`               |
-| GET    | `/health`       | 상태 / uptime        |
-| GET    | `/examples`     | 목록                 |
-| GET    | `/examples/:id` | 단건 (없으면 404)    |
-| POST   | `/examples`     | `{ "title": "..." }` |
+| Method | Path            | 설명                                             |
+| ------ | --------------- | ------------------------------------------------ |
+| GET    | `/ping`         | `pong`                                           |
+| GET    | `/health`       | 상태 / uptime / version / commit (`COMMIT_HASH`) |
+| GET    | `/examples`     | 목록                                             |
+| GET    | `/examples/:id` | 단건 (없으면 404)                                |
+| POST   | `/examples`     | `{ "title": "..." }`                             |
 
 에러 응답은 (404/405/429 포함) 항상 `{ "error": { "status", "message", "txId" } }` 형태이며, 모든 응답에 `X-Request-Id` 헤더가 붙습니다.

@@ -7,18 +7,21 @@ React 18 + TypeScript + Webpack 5 CSR 앱 (solar CSR 템플릿)
 ```shell
 # 레포 루트에서
 yarn install
-cp apps/1name1/.env.example apps/1name1/.env   # API_HOST 설정 (선택)
+# .env 는 yarn solar 가 만들어 둡니다. (PORT 자동 할당, API_HOST 는 필요하면 수정)
 ```
 
 ## 🚀 Scripts
 
 ```shell
-yarn workspace 1name1 start       # dev server (http://localhost:3000) + 브라우저 열기
+yarn workspace 1name1 start       # dev server (http://localhost:$PORT) + 브라우저 열기
 yarn workspace 1name1 start:dev   # dev server (0.0.0.0, 브라우저 X)
 yarn workspace 1name1 build       # production build -> dist/
 yarn workspace 1name1 typecheck
 yarn workspace 1name1 lint
+yarn workspace 1name1 test        # node:test (브라우저 없이 http-client / storage)
 ```
+
+테스트는 `test/*.test.ts` 에 둡니다. 브라우저 API 는 `globalThis.window` 를 스텁하고, 네트워크는 axios `adapter` 옵션으로 대신합니다 (`test/http-client.test.ts` 참고). webpack `DefinePlugin` 상수는 `test/globals.ts` 에서 정의합니다.
 
 ## 📁 Structure
 

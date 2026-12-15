@@ -48,6 +48,8 @@ yarn solar --help
 
 - 이미 있는 폴더나 예약된 이름(`solar` 등)이면 덮어쓰지 않고 에러로 종료한다.
 - 생성 중 실패하면 만들다 만 폴더를 지운다.
+- `.env` 도 같이 만든다. `PORT` 는 `apps/*` 의 다른 앱(`.env` → `.env.example` → 코드 기본값 순으로 확인)과 겹치지 않게 자동 할당한다 (CSR 3000, 3001… / SERVER 4000, 4001…). `apps` 밖의 프로세스는 확인하지 않는다.
+- 프론트와 서버를 잇는 값(CSR `API_HOST`, SERVER `CORS_ORIGIN`)은 자동으로 맞추지 않으니 생성 후 `.env` 에서 직접 맞춘다.
 - 템플릿 안의 `1name1` / `1version1` placeholder 가 모든 텍스트 파일에서 치환된다.
 
 ## 🖼 Screenshots
@@ -137,7 +139,10 @@ src/
 - `NODE_ENV=production` 에서는 5xx 메시지 숨김, `CORS_ORIGIN` 미설정 시 cross-origin 차단
 - `X-Forwarded-For` 는 `TRUST_PROXY=<프록시 개수>` 를 설정했을 때만 신뢰 (rate limit 우회 방지)
 - `/health`, `/ping` 은 rate limit 제외 (LB / probe 용), 깨진 JSON body 는 `400`
+- `/health` 는 `version`(package.json) / `commit`(`COMMIT_HASH`) 도 내려줘서 배포된 버전을 바로 확인할 수 있다
+- 환경 변수는 시작 시 검증한다. `PORT=abc`, `TRUST_PROXY=true` 처럼 형식이 틀리면 조용히 기본값으로 바꾸지 않고 에러로 종료 (`src/config/env.ts`)
 - multipart(파일 업로드)는 전역으로 꺼져 있고, 필요한 라우트에만 켜도록 되어 있음
+- `Dockerfile` 포함: `docker build -f apps/<name>/Dockerfile -t <name> .` (레포 루트에서). `turbo prune` → 설치/빌드 → production 의존성 + `dist` 만 담은 non-root 이미지
 
 ## 🧰 Root scripts
 
@@ -156,13 +161,15 @@ src/
 
 추가 의존성 없이 `node:test` + `ts-node` 로 돌린다.
 
-| 대상           | 내용                                                                                                              |
-| -------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `solar`        | 인자 파싱 / 검증, `PackageBuilder` (temp 폴더에 생성 → placeholder 치환, 무시 파일, 덮어쓰기 방지, 롤백)          |
-| SERVER 템플릿  | `createApp().listen(0)` + `fetch` 통합 테스트 (health, JSON 404/405/429, 깨진 JSON 400, request-id, example CRUD) |
-| `diary-server` | 입력 검증, OpenAI 키 없을 때 503 (실제 OpenAI 호출 없음)                                                          |
-| `@solar/date`  | 호스트 TZ 4종 × 대상 TZ 6종 × 2024년 전체 날짜로 `startOfDay` / `endOfDay` DST 검증 + 달력 연산                   |
-| `@solar/utils` | `stripUndefined`, `conversionRate`, `isEqual`, `strippedUnchanged`                                                |
+| 대상                 | 내용                                                                                                                       |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `solar`              | 인자 파싱 / 검증, `PackageBuilder` (temp 폴더에 생성 → placeholder 치환, 무시 파일, 덮어쓰기 방지, 롤백, `.env` PORT 할당) |
+| SERVER 템플릿        | `createApp().listen(0)` + `fetch` 통합 테스트 (health, JSON 404/405/429, 깨진 JSON 400, request-id, example CRUD)          |
+| SERVER 템플릿 config | 환경 변수 검증 (`TRUST_PROXY=true`, `PORT=abc` 등은 시작 시 에러)                                                          |
+| CSR 템플릿           | `httpClient` (`{ data }` 언랩, 서버 에러 메시지 → `Error.message`, Authorization), `storage` (차단된 환경에서도 안전)      |
+| `diary-server`       | 입력 검증, OpenAI 키 없을 때 503 (실제 OpenAI 호출 없음)                                                                   |
+| `@solar/date`        | 호스트 TZ 4종 × 대상 TZ 6종 × 2024년 전체 날짜로 `startOfDay` / `endOfDay` DST 검증 + 달력 연산                            |
+| `@solar/utils`       | `stripUndefined`, `conversionRate`, `isEqual`, `strippedUnchanged`                                                         |
 
 커밋 시 husky 가 `lint-staged` 를 실행한다 (`apps/**` 는 ESLint `--fix`, 나머지는 Prettier).
 
@@ -171,7 +178,7 @@ src/
 `.github/workflows/ci.yml`
 
 1. **check**: `yarn install --immutable` → `check:drift` → `typecheck` → `lint` → `test` → `build` (yarn / turbo 캐시)
-2. **scaffold**: `csr`, `server` 템플릿으로 실제 앱을 생성해서 `typecheck` / `lint` / `test` / `build` 후, 서버를 띄워 `/health` smoke test
+2. **scaffold**: `csr`, `server` 템플릿으로 실제 앱을 생성해서 `typecheck` / `lint` / `test` / `build` 후, 서버를 띄워 `/health` smoke test, 서버 Docker 이미지를 빌드·실행해서 `/health` 확인
 
 ## 📝 TODO
 
@@ -180,7 +187,5 @@ src/
   - `Root(공용 패키지, 스크립트) ─┬─ Client monorepo └─ Server monorepo` 형태가 맞지 않나 싶지만, 아직 프로젝트가 많지 않아서 현재 구조를 유지한다.
   - 프로젝트가 많아져 관리가 복잡해지면 그때 나눈다.
 - SSR 템플릿 (지금은 Next.js 안내만 출력)
-- 생성 시 dev server 포트 자동 할당 (지금은 CSR 3000 / SERVER 4000 고정, `PORT` 로 변경 가능)
-- SERVER 템플릿 Dockerfile (`turbo prune <app> --docker` + multi-stage)
 - 실제 인증 (지금 `AuthorizedRoute` / `httpClient` 토큰은 메모리에만 있는 stub)
 - ESLint type-checked 규칙 (`no-floating-promises` 등)

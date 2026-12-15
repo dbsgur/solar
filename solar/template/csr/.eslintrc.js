@@ -45,7 +45,15 @@ module.exports = {
   },
   env: {
     browser: true,
+    es2022: true,
   },
+  overrides: [
+    {
+      // NOTE: 테스트는 node:test 로 node 에서 돈다.
+      files: ['test/**/*.ts'],
+      env: { node: true },
+    },
+  ],
   // NOTE: webpack DefinePlugin 으로 주입되는 상수
   globals: {
     __API_HOST__: 'readonly',

@@ -52,4 +52,17 @@ jobs:
       - name: Smoke test (server)
         run: |
           PORT=4000 yarn workspace ci-server start &
-          curl --silent --fail --retry 10 --retry-connrefused --retry-delay 1 http://localhost:4000/health
+          curl --silent --fail --retry 10 --retry-all-errors --retry-delay 1 http://localhost:4000/health
+      - name: Docker image (server)
+        run: |
+          docker build -f apps/ci-server/Dockerfile -t ci-server .
+          docker run -d --name ci-server -p 4100:4000 ci-server
+          # NOTE: 컨테이너 기동 직후엔 포트 프록시가 빈 응답을 주므로 --retry-all-errors 로 재시도한다.
+          curl --silent --fail --retry 15 --retry-all-errors --retry-delay 1 http://localhost:4100/health \
+            || { docker logs ci-server; exit 1; }
+          # 실제 실행 유저가 root 가 아닌지, 앱 코드가 쓰기 불가인지
+          test "$(docker exec ci-server id -un)" = node
+          # NOTE: `! cmd` 는 bash -e 에서 실패로 취급되지 않으므로 if 로 검사한다.
+          if docker exec ci-server sh -c 'touch apps/ci-server/dist/index.js' 2>/dev/null; then
+            echo 'app files must not be writable by the runtime user'; exit 1
+          fi

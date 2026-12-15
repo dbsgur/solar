@@ -3,6 +3,7 @@
  * solar/template/* 와 그 템플릿으로 만든 예제 앱(apps/diary-*)이 어긋나지 않았는지 검사한다.
  *
  * - 템플릿의 공용 파일(middleware, libs, 설정 등)은 앱과 byte 단위로 같아야 한다.
+ *   (`1name1` placeholder 는 앱의 package.json name 으로 바꾼 뒤 비교한다)
  * - 앱마다 달라지는 파일(화면, 라우트, README 등)은 ALLOWED 에 적는다.
  * - package.json 은 템플릿의 (dev)dependencies 가 앱에 같은 버전으로 있어야 한다.
  *
@@ -65,12 +66,20 @@ const listFiles = (dir) =>
 const problems = [];
 
 for (const { template, app, allowed } of PAIRS) {
+  const appName = JSON.parse(readFileSync(path.join(ROOT, app, 'package.json'), 'utf-8')).name;
+  // NOTE: 바이너리(favicon 등)가 utf-8 왕복으로 깨지지 않도록 placeholder 가 있을 때만 치환한다.
+  const render = (buffer) =>
+    buffer.includes('1name1')
+      ? Buffer.from(buffer.toString('utf-8').replace(/1name1/g, appName))
+      : buffer;
   for (const file of listFiles(template)) {
     if (isAllowed(file, allowed)) continue;
     const appFile = path.join(ROOT, app, file);
     if (!existsSync(appFile)) {
       problems.push(`${app}/${file}: missing (exists in ${template})`);
-    } else if (!readFileSync(appFile).equals(readFileSync(path.join(ROOT, template, file)))) {
+    } else if (
+      !readFileSync(appFile).equals(render(readFileSync(path.join(ROOT, template, file))))
+    ) {
       problems.push(`${app}/${file}: differs from ${template}/${file}`);
     }
   }
